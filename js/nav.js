@@ -642,7 +642,9 @@
     plan.push({ name: 'RW' + arrRwy, e: b.thr.e, n: b.thr.n, type: 'arr', alt: 0, term: true });
     return plan;
   }
-  function planLength(plan) { let d = 0; for (let i = 1; i < plan.length; i++) d += dist(plan[i - 1], plan[i]); return d; }
+  // 用球面距離（公尺）：長程航線用平面座標算會多出三成
+  const sphere = (a, b) => 2 * 6371008 * Math.asin(Math.sqrt(Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2));
+  function planLength(plan) { let d = 0; for (let i = 1; i < plan.length; i++) d += sphere(ll(plan[i - 1]), ll(plan[i])); return d; }
 
   // ---- 教練機情境沿用的松山介面 ----
   const s10 = runway('RCSS', '10'), s28 = runway('RCSS', '28');

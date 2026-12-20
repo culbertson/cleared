@@ -1025,12 +1025,13 @@
       atc.pending = null; atc.stage = 'rollout'; atc.cleared = false; atc.assigned = {}; vec = null; flags.vacate = false; flags.gaAt = null;
     };
 
-    atc.startAt = function (where) {
+    atc.startAt = function (where, nearArr) {
       if (where === 'runway') {
         atc.stage = 'lineup'; atc.freq = S.twr; atc.squawk = '2201';
         later(4, () => { flags.ready = true; tryTakeoff(); });
       } else if (where === 'cruise') {
         atc.stage = 'cruise'; atc.freq = S.ctl1; atc.squawk = '2201'; flags.departedAt = 0; flags.cruiseEvent = 30;
+        if (nearArr && S.ctl2) { atc.freq = S.ctl2; flags.fir = true; } // 長程跳過巡航後，直接在目的地那邊的區管
         atc.assigned = { alt: cruise, since: 0 };
       } else if (where === 'short') {
         // 短五邊：直接進場，跟塔台回報五邊

@@ -617,10 +617,16 @@
     G = { id: ++games, season: seasonOf(), rec: Replay.create(), env, light: { day: 1, dawn: 0.75, dusk: 0.6, night: 0.28 }[env.tod] * (env.sky === 'clear' ? 1 : 0.85), clock0: { dawn: 6, day: 10, dusk: 17.6, night: 21 }[env.tod] * 3600, o, jet, real, atc, s, wx, t: 0, accel: 1, autoTaxi: false, apFollow: !real, landings: [], lastTd: 0, over: false, paused: false, view: 'chase', sq: '7000', mini: 1, rud: null, startAt: null, lists: 0, agl: 0, calls: {},
       ack: {}, ui: { hud: true, wp: true, ac: true, comms: true }, sw: { ice: false, seat: true, tcas: true, nosmoke: true, wipers: false }, ticks: {}, lights: null, walk: null, dump: false };
     Panels.initLoad(G);
+    // 空中開局：給的是空速，地速要加上風，不然順風一大空速會掉很多
+    if (!s.onGround && (o.start === 'cruise' || o.start === 'enroute')) {
+      localWeather();
+      const to = (G.windNow.from + 180) * Math.PI / 180, ms = G.windNow.kt / 1.943844;
+      s.v.x += Math.sin(to) * ms; s.v.y += Math.cos(to) * ms;
+    }
     G.failQueue = lesson || exam ? [] : (o.fails || []).map(id => ({ id: id === 'eng' ? (Math.random() < 0.5 ? 'eng1' : 'eng2') : id, at: null }));
     $('game').classList.remove('walk', 'clean');
     if (lesson) { G.lesson = Lessons.run(lesson); G.quiet = !lesson.atc; G.coachBack = 0; }
-    if (jet && o.start !== 'gate') atc.startAt(o.start === 'enroute' ? 'cruise' : o.start);
+    if (jet && o.start !== 'gate') atc.startAt(o.start === 'enroute' ? 'cruise' : o.start, o.start === 'enroute');
     G.long = long; G.frame = Nav.frame;
     if (o.carry) { G.clock0 += o.carry.hours * 3600; G.carryMin = o.carry.min; }
     $('bSkip').style.display = 'none';
@@ -1452,7 +1458,8 @@
       $('vAlt').textContent = (r.altFt >= 18000 ? 'FL' + Math.round(r.altFt / 100) : Math.round(Atmos.indicated(r.altFt, G.near)) + ' ft');
       $('vAgl').textContent = Math.max(0, Math.round(r.aglFt)) + ' ft';
       $('vFob').innerHTML = G.jet ? `${Math.round(s.fuel / s.type.fuelFull * 100)}%<br>${Math.round(s.fuel)} kg` : Math.round(s.fuel) + ' L';
-      $('vTime').textContent = `${Math.floor(G.t / 3600)}:${String(Math.floor(G.t / 60) % 60).padStart(2, '0')}`;
+      const tt = G.t + (G.carryMin || 0) * 60; // 含跳過的巡航時間
+      $('vTime').textContent = `${Math.floor(tt / 3600)}:${String(Math.floor(tt / 60) % 60).padStart(2, '0')}`;
       // 一鍵回應按鈕
       const radioOk = s.engine.master && s.engine.avionics, opts = radioOk ? atc.options() : [];
       const quick = opts.find(o => (atc.pending && o.id === 'readback') || ['tune', 'checkin'].includes(o.id));
