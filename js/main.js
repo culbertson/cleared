@@ -934,6 +934,9 @@
       // 標題和分頁鈕固定，其餘放進自己會捲動的區塊
       const fixed = out.nodes.filter(n => n.tagName === 'H3' || (n.classList && n.classList.contains('ptabs'))), sc = el('div', { className: 'pscroll' }, ...out.nodes.filter(n => !fixed.includes(n)));
       box.append(...fixed, sc); sc.scrollTop = same ? top : 0;
+      // 下面還有內容時，底部亮一條「▼」提示，滑動才知道還有
+      const hint = () => box.classList.toggle('more', sc.scrollHeight - sc.clientHeight - sc.scrollTop > 3);
+      sc.addEventListener('scroll', hint, { passive: true }); hint(); setTimeout(hint, 60);
     } else { box.append(...out.nodes); box.scrollTop = same ? top : 0; }
   }
 
