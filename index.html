@@ -266,6 +266,7 @@
   .prog { height: 8px; border-radius: 4px; background: #8a8f96; overflow: hidden; margin-top: 3px; } .prog i { display: block; height: 100%; background: var(--gold); }
   .tiles { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 7px; }
   .tile { position: relative; min-height: 0; padding: 0; overflow: hidden; background: rgba(62, 76, 90, .56); border: 1px solid rgba(255, 255, 255, .07); border-radius: 5px; text-align: left; }
+  .tile.lock { opacity: .55; filter: grayscale(.7); } .tile .lockmark { position: absolute; right: 8px; top: 6px; font-style: normal; font-size: 16px; }
   .tile svg { position: absolute; left: 50%; top: 9px; transform: translateX(-50%); width: 62px; height: calc(100% - 56px); max-height: 66px; }
   .tile b { position: absolute; left: 14px; right: 8px; bottom: 21px; font-style: italic; font-weight: 500; font-size: 19px; white-space: nowrap; }
   .tile span { position: absolute; left: 14px; right: 8px; bottom: 6px; font-size: 11px; color: #54c8f5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -125,7 +125,8 @@
           tile('quick', '立即飛行', '選真實航線起飛', pickRoute),
           tile('train', '訓練', `教學課 ${Object.keys(lessonLog).length}/${Lessons.LIST.length}・教練機練習`, showLessons),
           tile('log', 'LOGBOOK', last ? `${last.title}・${last.crash ? '事故' : last.score === null ? last.mins + ' 分鐘' : last.score + ' 分'}` : '還沒有飛行紀錄', showLog),
-          tile('airline', '航空公司', (c => c ? `${c.name}・${AirlineUI.short(c.cash)}・${c.fleet.length} 架` : '創立公司、買飛機、接任務')(airUI.state()), () => { show('air'); airUI.open(); }),
+          // 沒有基本駕照（至少 PPL）航空公司不開放，點了會帶去「生涯」看怎麼考
+          (t => { if (career.lv < 1) { t.classList.add('lock'); t.append(el('em', { className: 'lockmark' }, '🔒')); } return t; })(tile('airline', '航空公司', career.lv < 1 ? '需要 PPL 私人駕駛執照・到「生涯」考照' : (c => c ? `${c.name}・${AirlineUI.short(c.cash)}・${c.fleet.length} 架` : '創立公司、買飛機、接任務')(airUI.state()), () => { if (career.lv < 1) return showCareer(); show('air'); airUI.open(); })),
           tile('flight', '航班飛行', '選飛機、塗裝與航線', () => hangar.open()),
           tile('chart', '航圖', `${Object.keys(Nav.airports).length} 座機場`, () => openPlates(chartAp, Nav.airports[chartAp].ends[0].id)),
           saved ? tile('quick', '恢復飛行', `${saved.jet ? saved.o.dep + ' → ' + saved.o.arr : '教練機'}・已飛 ${Math.floor(saved.t / 60)} 分`, resumeFlight) : tile('help', '怎麼玩', '新手操作說明', showHelp)),
