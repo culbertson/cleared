@@ -257,7 +257,7 @@
   .rinfo .cs { font-size: 17px; line-height: 1.15; }
   .rinfo .rn { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; white-space: nowrap; } .rinfo .rn em { font-style: normal; color: var(--gold); } .rinfo .rn span b { color: var(--gold); font-weight: 500; }
   .prog { height: 8px; border-radius: 4px; background: #8a8f96; overflow: hidden; margin-top: 3px; } .prog i { display: block; height: 100%; background: var(--gold); }
-  .tiles { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 7px; }
+  .tiles { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 7px; }
   .tile { position: relative; min-height: 0; padding: 0; overflow: hidden; background: rgba(62, 76, 90, .56); border: 1px solid rgba(255, 255, 255, .07); border-radius: 5px; text-align: left; }
   .tile svg { position: absolute; left: 50%; top: 9px; transform: translateX(-50%); width: 62px; height: calc(100% - 56px); max-height: 66px; }
   .tile b { position: absolute; left: 14px; right: 8px; bottom: 21px; font-style: italic; font-weight: 500; font-size: 19px; white-space: nowrap; }
@@ -376,6 +376,7 @@
     <div class="botbar"><button id="sBack" class="nav"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M14.5 7.5L8 12l6.5 4.5z" fill="currentColor"/></svg>返回</button><div id="sumtext"></div><button id="bGo" class="nav">開始飛行<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9.5 7.5L16 12l-6.5 4.5z" fill="currentColor"/></svg></button></div>
   </div>
   <div id="hangar" class="screen"></div>
+  <div id="air" class="screen"></div>
   <div id="pause" class="modal"><div></div></div>
   <div id="end" class="modal"><div></div></div>
 </div>
@@ -416,6 +417,8 @@
 <script src="js/career.js"></script>
 <script src="js/panels.js"></script>
 <script src="js/hangar.js"></script>
+<script src="js/airline.js"></script>
+<script src="js/airline-ui.js"></script>
 <script src="js/overlay.js"></script>
 <script src="js/pause.js"></script>
 <script src="js/touch.js"></script>

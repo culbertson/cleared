@@ -73,13 +73,13 @@
   // ---- 首頁 ----
   function show(id) {
     $('hangar').style.display = 'none'; $('apop').style.display = 'none';
-    for (const s of ['home', 'setup']) $(s).style.display = s === id ? (s === 'setup' ? 'flex' : 'block') : 'none';
+    for (const s of ['home', 'setup', 'air']) $(s).style.display = s === id ? (s === 'home' ? 'block' : 'flex') : 'none';
     $('game').style.display = id === 'game' ? 'block' : 'none';
     $('pause').style.display = $('end').style.display = 'none';
   }
   function home() {
     if (window.speechSynthesis) speechSynthesis.cancel();
-    G = null; show('home');
+    G = null; jobMode = false; show('home');
     Sound.reset();
     const h = $('home'); h.innerHTML = '';
     const st = Career.status(career.lv, Object.keys(lessonLog).length, flightsDone()), lv = career.lv + 1;
@@ -92,6 +92,7 @@
       log: '<path d="M14 6h38v52H14a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4zm2 5v42h31V11z"/><path d="M31.500 17c1.400 0 2 1.700 2 4v5l10 6v3l-10-3v7l3 2.500v2.500l-5-1.500-5 1.500v-2.500l3-2.500v-7l-10 3v-3l10-6v-5c0-2.300.6-4 2-4z"/><path d="M6 15h7v3H6zm0 15h7v3H6zm0 15h7v3H6z"/>',
       flight: '<path d="M12 40a8 8 0 0 1 8 8c0 5-8 13-8 13s-8-8-8-13a8 8 0 0 1 8-8zm0 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM52 4a8 8 0 0 1 8 8c0 5-8 13-8 13s-8-8-8-13a8 8 0 0 1 8-8zm0 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/><path d="M20 55c22 0 2-26 24-32" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 5"/>',
       chart: '<path d="M5 12l17-6 20 6 17-6v46l-17 6-20-6-17 6zm5 3.500v34l10-3.500V12zm15-3V46l14 4.200V16.500zm19 4V50l10-3.500V13z"/><path d="M28 24h8v3h-8zm0 9h8v3h-8z"/>',
+      airline: '<path d="M6 56V24l14-6v8l14-6v8l14-6v34zm8-26v6h6v-6zm0 12v6h6v-6zm14-12v6h6v-6zm0 12v6h6v-6zm14-12v6h6v-6zm0 12v6h6v-6z"/><path d="M40 3l5 2-6 11h9l6-7 3 1-4 11-18 2z" opacity=".8"/>',
       help: '<path d="M32 3a29 29 0 1 1 0 58 29 29 0 0 1 0-58zm0 5a24 24 0 1 0 0 48 24 24 0 0 0 0-48zm0 9c6 0 10.500 3.800 10.500 9.200 0 6.800-7.800 7.600-7.800 12.800h-5.400c0-7.600 7.600-8.200 7.600-12.600 0-2.600-2-4.400-5-4.400s-5.200 2-5.500 5.200l-5.400-.6C21.700 20.800 26 17 32 17zm-2.800 26h6v6h-6z"/>',
       sound: '<path d="M8 23h11l15-12v42L19 41H8z"/><path d="M41 22c6 6 6 14 0 20M48 15c10 10 10 24 0 34" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>',
       voice: '<path d="M32 4a10 10 0 0 1 10 10v16a10 10 0 0 1-20 0V14A10 10 0 0 1 32 4z"/><path d="M14 28c0 11 8 18 18 18s18-7 18-18M32 46v12M21 59h22" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>',
@@ -117,6 +118,7 @@
           tile('quick', '立即飛行', '選真實航線起飛', pickRoute),
           tile('train', '訓練', `教學課 ${Object.keys(lessonLog).length}/${Lessons.LIST.length}・教練機練習`, showLessons),
           tile('log', 'LOGBOOK', last ? `${last.title}・${last.crash ? '事故' : last.score === null ? last.mins + ' 分鐘' : last.score + ' 分'}` : '還沒有飛行紀錄', showLog),
+          tile('airline', '航空公司', (c => c ? `${c.name}・${AirlineUI.short(c.cash)}・${c.fleet.length} 架` : '創立公司、買飛機、接任務')(airUI.state()), () => { show('air'); airUI.open(); }),
           tile('flight', '航班飛行', '選飛機、塗裝與航線', () => hangar.open()),
           tile('chart', '航圖', `${Object.keys(Nav.airports).length} 座機場`, () => openPlates(chartAp, Nav.airports[chartAp].ends[0].id)),
           saved ? tile('quick', '恢復飛行', `${saved.jet ? saved.o.dep + ' → ' + saved.o.arr : '教練機'}・已飛 ${Math.floor(saved.t / 60)} 分`, resumeFlight) : tile('help', '怎麼玩', '新手操作說明', showHelp)),
@@ -239,6 +241,7 @@
   // ---- 起飛前設定 ----
   let tab = 'route'; const views = {};
   const stands = icao => Nav.stands(icao);
+  const apLabel = i => `${i} ${Nav.airports[i].zh}`;
   const validStand = (icao, ref) => stands(icao).some(s => s.ref === ref) ? ref : stands(icao)[Math.min(4, stands(icao).length - 1)].ref;
   const nmBetween = (a, b) => Nav.gcNm(a, b);
   const metro = a => Nav.airports[a].group === 'tpe';
@@ -275,6 +278,15 @@
     back: () => { if ($('setup').style.display === 'flex') buildSetup(); else home(); },
     done: id => { if (id === 'FT1') setup('FT1'); else { opt.plane = id; for (const k in views) delete views[k]; setup('jet'); } }
   });
+  // ---- 航空公司：任務航班 ----
+  let jobMode = false;                      // 目前的設定畫面是不是在準備公司任務（起訖與機型鎖定）
+  const airUI = AirlineUI.create({ el, btn, store, Flight, Hangar, home, flyJob: () => flyJob() });
+  function flyJob() {
+    const S = airUI.state(), j = S && S.job; if (!j) return;
+    const c = Airline.craftOf(S, j.craft); if (!c) return;
+    jobMode = true; Object.assign(opt, { type: 'jet', plane: c.type, dep: j.dep, arr: j.arr, livery: S.color, route: '', sidSel: '', starSel: '', routePair: '' });
+    setup('jet');
+  }
   // 地圖上點機場：設成出發或目的地
   function airportCard(ap) {
     const box = $('apop'), usable = Aircraft.canUse(opt.plane, ap.icao);
@@ -298,7 +310,7 @@
   function buildSetup() {
     fixOpts(); store.set('cleared.opts2', opt);
     const jet = opt.type !== 'FT1';
-    $('sTitle').textContent = jet ? Flight.TYPES[opt.plane].name + ' 航班' : '藍鵲 FT-1 教練機';
+    $('sTitle').textContent = jet ? Flight.TYPES[opt.plane].name + (jobMode ? ' 任務航班' : ' 航班') : '藍鵲 FT-1 教練機';
     const form = $('form'); form.innerHTML = '';
     const field = (label, node) => form.append(el('div', { className: 'f' }, el('label', null, label), node));
     const set = (k, v) => { opt[k] = v; if (k === 'dep' || k === 'arr') for (const key in views) delete views[key]; if (k === 'route' || k.endsWith('Rwy')) delete views.route; buildSetup(); };
@@ -306,13 +318,21 @@
     const select = (key, list) => { const s = el('select', { onchange: () => set(key, s.value) }, ...list.map(([v, t]) => el('option', { value: v }, t))); s.value = opt[key]; return s; };
     if (jet) {
       const T = Flight.TYPES[opt.plane];
+      const JB = jobMode && airUI.state() && airUI.state().job;
+      if (JB) {
+        const c = Airline.craftOf(airUI.state(), JB.craft);
+        form.append(el('div', { className: 'spec' }, el('div', { className: 'wide' }, el('span', null, JB.ferry ? '調機（沒有載客）' : '公司任務'), el('b', null, `${airUI.state().name}・${c ? c.reg : ''}`)),
+          el('div', null, el('span', null, '旅客'), el('b', null, `${JB.pax} 人`)), el('div', null, el('span', null, '貨物'), el('b', null, `${(JB.cargo / 1000).toFixed(1)} 噸`)),
+          el('div', null, el('span', null, '預估淨利'), el('b', null, AirlineUI.short(JB.pay.net))), el('div', null, el('span', null, '機體狀況'), el('b', null, `${Math.round(c ? c.cond : 100)}%`))));
+        field('機型', el('div', { className: 'two' }, el('div', { className: 'muted' }, T.name + '（公司的飛機，起訖點已定）')));
+      } else
       field('機型與塗裝', el('div', { className: 'two' }, btn(T.name + '　▸ 更換', () => hangar.open())));
       const E = T.engine, power = E.kind === 'fan' ? `${Math.round(E.thrust / 1000)} kN（${Math.round(E.thrust / 4.4482 / 100) / 10}k 磅）` : `${Math.round(E.power / 745.7 / 5) * 5} 匹馬力`;
       const sp = [['引擎', `${T.quad ? 4 : 2} × ${E.name}`], [E.kind === 'fan' ? '單具推力' : '單具功率', power], ['最大起飛重量', `${(T.mtow / 1000).toFixed(T.mtow < 30000 ? 1 : 0)} 噸`], ['巡航', T.prop ? '約 275 節' : 'M ' + T.mach.toFixed(2)], ['翼展／長度', `${T.span} ／ ${T.length} m`]];
       if (T.prop) sp.push(['航程限制', `${Aircraft.RANGE[T.id]} 海里內`]);
       form.append(el('div', { className: 'spec' }, ...sp.map(([k, v]) => el('div', { className: k === '引擎' || k === '翼展／長度' ? 'wide' : '' }, el('span', null, k), el('b', null, v)))));
       const list = dep => Object.values(Nav.airports).filter(a => Aircraft.canUse(opt.plane, a.icao) && (!dep || okPair(opt.plane, dep, a.icao))).map(a => [a.icao, `${a.icao} ${a.zh}`]);
-      field('出發 → 目的地', el('div', { className: 'two' }, select('dep', list()), select('arr', list(opt.dep))));
+      field('出發 → 目的地', jobMode ? el('div', { className: 'two' }, el('div', { className: 'muted' }, apLabel(opt.dep)), el('div', { className: 'muted' }, apLabel(opt.arr))) : el('div', { className: 'two' }, select('dep', list()), select('arr', list(opt.dep))));
       const rts = Nav.routes(opt.dep, opt.arr);
       const cur = Nav.route(opt.dep, opt.arr, opt.route), custom = cur.id.startsWith('custom:');
       field('航路（地圖上可看航路與航點）', el('div', { className: 'routebox' },
@@ -503,6 +523,8 @@
     fixOpts(); store.set('cleared.opts2', opt);
     initSound();
     const o = { ...opt, ...(mission ? mission.opt : {}), ...over };
+    if (jobMode && !mission && airUI.state() && airUI.state().job) o.job = { ...airUI.state().job };
+    else delete o.job;
     // 先把這趟用到的機場地形載進來（每座機場一個檔）
     if (!o.terrOK && typeof Relief !== 'undefined' && Relief.ensure) {
       toast('載入地形中…', 3);
@@ -777,7 +799,7 @@
   $('bBack').onclick = () => setView('chase');
 
   // 測試用：讓 tools/test 能直接擺放飛機位置
-  if (location.hostname === "127.0.0.1") { window.__cleared = () => G; window.__world = world; }
+  if (location.hostname === "127.0.0.1") { window.__cleared = () => G; window.__world = world; window.__finish = c => finish(c); window.__airUI = airUI; }
 
   // ---- 鏡頭 ----
   const VIEW_NAME = Object.fromEntries(Panels.VIEWS);
@@ -1167,11 +1189,21 @@
       if (ok && career.lv === i) { career.lv = i + 1; store.set('cleared.career', career); }
       lines.push(ok ? `王考官：「通過。恭喜，從今天起你是${Career.TITLES[i + 1]}。」` : `王考官：「這次不算通過（及格要 ${G.exam.pass.score} 分、違規不超過 ${G.exam.pass.viol} 項）。回去練一練，隨時可以再考。」`);
     }
+    let jobDone = false;
+    if (G.o.job && airUI.state() && airUI.state().job) {
+      // 公司任務：結算運費、油錢、機體磨耗；沒落地就離場算取消
+      const S = airUI.state(), landed = !!lastTd || !!crash;
+      if (landed) {
+        const L = G.load, r = Airline.settle(S, { minutes: mins, burnedKg: G.burned || 0, score: total, fpm: lastTd ? lastTd.fpm : 0, violations: v.length, crash: !!crash, startMode: G.o.start, level: G.o.level, pax: L ? Math.min(G.o.job.pax, L.pax) : G.o.job.pax });
+        lines.push('——— 公司結算 ———', ...r.lines, `這趟淨利 ${AirlineUI.money(r.net)}，公司現金 ${AirlineUI.money(S.cash)}`); jobDone = true;
+      } else { Airline.cancel(S); lines.push('沒有落地，任務取消（沒有收入，飛機留在原機場）。'); }
+      airUI.save(); jobMode = false;
+    }
     lines.push(v.length ? '違規與偏差：' : '沒有違規紀錄。');
     v.forEach(x => lines.push('・' + x.zh));
     if (total !== null) lines.push(`總評：${total} 分，${total >= 75 && !v.length ? '合格' : total >= 70 ? '尚可' : '需要再練習'}`);
     modal('end', el('h1', null, crash ? '飛行事故' : '飛行講評'), ...lines.map(t => el('p', null, t)),
-      el('div', { className: 'btnrow' }, btn('回主選單', home, 'go'), btn('看重播', startReplay), btn('再飛一次', () => { $('end').style.display = 'none'; start(G.exam || (G.lesson && G.lesson.def)); }), G.lesson ? btn('課程清單', () => { home(); showLessons(); }) : G.exam ? btn('生涯', () => { home(); showCareer(); }) : null, crash ? null : btn('繼續看看', () => { $('end').style.display = 'none'; })));
+      el('div', { className: 'btnrow' }, btn('回主選單', home, 'go'), G.o.job ? btn('回公司', () => { home(); show('air'); airUI.open(); }, 'go') : null, btn('看重播', startReplay), btn('再飛一次', () => { $('end').style.display = 'none'; start(G.exam || (G.lesson && G.lesson.def)); }), G.lesson ? btn('課程清單', () => { home(); showLessons(); }) : G.exam ? btn('生涯', () => { home(); showCareer(); }) : null, crash ? null : btn('繼續看看', () => { $('end').style.display = 'none'; })));
   }
 
   // ---- 模擬一步 ----
@@ -1207,6 +1239,7 @@
     }
     if (!G.quiet) atc.update(dt, r, !!(window.speechSynthesis && speechSynthesis.speaking) && G.accel === 1);
     G.t += dt;
+    if (G.o.job) { if (G.lastFuel !== undefined && s.fuel < G.lastFuel) G.burned = (G.burned || 0) + G.lastFuel - s.fuel; G.lastFuel = s.fuel; }
     if (s.touchdown && s.touchdown.t > G.lastTd) {
       G.lastTd = s.touchdown.t;
       if (atc.stage === 'lineup' || (atc.stage === 'takeoff' && !atc.cleared)) return r;

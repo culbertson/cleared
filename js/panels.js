@@ -10,7 +10,7 @@
   function initLoad(G) {
     const s = G.s, id = s.type.id;
     if (!G.jet) return;
-    const pax = Math.round(PAXMAX[id] * 0.8), cargo = Math.round(HOLD[id] * 0.4 / 100) * 100;
+    const jb = G.o.job, pax = jb ? jb.pax : Math.round(PAXMAX[id] * 0.8), cargo = jb ? jb.cargo : Math.round(HOLD[id] * 0.4 / 100) * 100;
     const atGate = G.o.start === 'gate';
     G.load = { pax, cargo, meals: pax + 8, boarded: atGate ? 0 : pax, stowed: atGate ? 0 : cargo, fuelTarget: Math.round(s.fuel), zfw: s.type.zfw, base: pax * 95 + cargo };
     weighLoad(G);
