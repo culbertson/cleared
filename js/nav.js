@@ -722,6 +722,9 @@
     listeners.forEach(fn => fn());
     return true;
   };
+  // 地形：Node 也載入真地形；每座機場的格網用到才載
+  if (!g.Relief && typeof require === 'function') { try { g.Relief = require('./relief.js'); } catch (e) { /* 沒有地形檔就用山丘 */ } }
+  if (g.Relief && g.Relief.register) g.Relief.register(Object.fromEntries(Object.values(Nav.airports).map(a => [a.icao, [a.ref.lat, a.ref.lon]])));
   g.Nav = Nav; g.Airport = Airport;
   if (typeof module !== 'undefined') module.exports = { Nav, Airport };
 })(typeof window !== 'undefined' ? window : globalThis);

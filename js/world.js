@@ -90,7 +90,7 @@
       const geo = new THREE.ShapeGeometry(shapeGeo(poly, o)); geo.rotateX(-Math.PI / 2);
       const m = new THREE.Mesh(geo, lambert(0x9fb08a, { map: tex, side: THREE.DoubleSide, depthWrite: false }));
       ground.land.push(m.material); m.receiveShadow = true;
-      m.renderOrder = -2; m.position.copy(v3(o.e, -0.9, o.n)); scene.add(m);
+      m.renderOrder = -2; m.position.copy(v3(o.e, -1.2, o.n)); scene.add(m);
     }
   }
 
@@ -99,13 +99,19 @@
   function terrain(scene) {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), made = new Map(), c = new THREE.Color();
     ground.hills.push(mat);
+    // 地形檔晚到時，已經建好的地塊重做
+    if (g.Relief && g.Relief.onLoad) g.Relief.onLoad(() => { for (const m of made.values()) if (m) { scene.remove(m); m.geometry.dispose(); } made.clear(); });
+    const coveredAll = (me, mn) => { const E = g.__earth; return !!E && [[0, 0], [-1, -1], [1, 1], [-1, 1], [1, -1]].every(([a, b]) => E.covered(me + a * CHUNK * 0.45, mn + b * CHUNK * 0.45)); };
+    let chk = 0;
     function build(cx, cn) {
       const geo = new THREE.PlaneGeometry(CHUNK, CHUNK, SEG, SEG); geo.rotateX(-Math.PI / 2);
       const pos = geo.attributes.position, col = [], me = (cx + 0.5) * CHUNK, mn = (cn + 0.5) * CHUNK;
       let any = false;
+      // 衛星貼圖已經蓋住這一塊：把彩色地形沉到下面，免得穿出來
+      const sink = coveredAll(me, mn) ? 70 : 0;
       for (let i = 0; i < pos.count; i++) {
         const h = Nav.heightAt(me + pos.getX(i), mn - pos.getZ(i));
-        pos.setY(i, h > 2 ? h - 0.6 : -1.6); if (h > 2) any = true;
+        pos.setY(i, (h > 2 ? h - 0.6 : -1.6) - sink); if (h > 2) any = true;
         c.setHex(h > 3000 ? 0x8d8c84 : h > 2000 ? 0x4a5a44 : h > 500 ? 0x2f5236 : h > 60 ? 0x3e6b3c : 0x6d7f5c);
         c.offsetHSL(0, 0, ((i * 37 % 17) / 17 - 0.5) * 0.06); col.push(c.r, c.g, c.b);
       }
@@ -114,7 +120,7 @@
       for (let i = 0; i < idx.length; i += 3) if (pos.getY(idx[i]) > 0 || pos.getY(idx[i + 1]) > 0 || pos.getY(idx[i + 2]) > 0) keep.push(idx[i], idx[i + 1], idx[i + 2]);
       geo.setIndex(keep);
       geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
-      const m = new THREE.Mesh(geo, mat); m.position.copy(v3(me, 0, mn)); scene.add(m);
+      const m = new THREE.Mesh(geo, mat); m.position.copy(v3(me, 0, mn)); m.userData.sunk = sink > 0; scene.add(m);
       return m;
     }
     return function update(s) {
@@ -122,6 +128,12 @@
       for (let a = -REACH; a <= REACH; a++) for (let b = -REACH; b <= REACH; b++) if (!made.has((x0 + a) + ',' + (n0 + b))) want.push([Math.abs(a) + Math.abs(b), x0 + a, n0 + b]);
       want.sort((p, q) => p[0] - q[0]);
       for (const [, x, n] of want.slice(0, 2)) made.set(x + ',' + n, build(x, n));
+      // 貼圖晚到：已建好但還沒沉下去的地形塊，蓋滿了就重做
+      chk = (chk + 1) % 5; let ci = 0;
+      for (const [k, m] of made) if (m && !m.userData.sunk && (ci++ % 5) === chk) {
+        const [x, n] = k.split(',').map(Number);
+        if (coveredAll((x + 0.5) * CHUNK, (n + 0.5) * CHUNK)) { scene.remove(m); m.geometry.dispose(); made.delete(k); }
+      }
       for (const [k, m] of made) {
         const [x, n] = k.split(',').map(Number);
         if (Math.abs(x - x0) > REACH + 1 || Math.abs(n - n0) > REACH + 1) { if (m) { scene.remove(m); m.geometry.dispose(); } made.delete(k); }
@@ -156,7 +168,6 @@
       const side = r.id.replace(/\d+/, ''); if (side) scene.add(flatLabel(side, at(52, 0), r.hdg, 20, '#eee', 0.2));
       for (let c = -r.width / 2; c <= r.width / 2; c += 4) light(at(-2, c), [1, 0.15, 0.1]);
       for (let c = -r.width / 2; c <= r.width / 2; c += 4) light(at(1, c), [0.2, 1, 0.3]);
-      for (let i = 1; i <= 14; i++) for (const c of [-3, 0, 3]) light(at(-i * 40, c), [1, 0.95, 0.8]);
       const set = [];
       for (let i = 0; i < 4; i++) {
         const m = new THREE.Mesh(new THREE.SphereGeometry(1.6, 8, 8), basic(0xffffff, { toneMapped: false }));
@@ -169,7 +180,8 @@
       for (let a = 100; a < r.len - 100; a += 60) white.ribbon([at(a, 0), at(a + 30, 0)], 1, 0);
       for (const c of [-r.width / 2 + 1, r.width / 2 - 1]) { white.ribbon([at(0, c), at(r.len, c)], 0.9, 0); for (let a = 0; a <= r.len; a += 60) light(at(a, c < 0 ? c - 2 : c + 2), [1, 0.95, 0.8]); }
     }
-    for (const b of [grass, apron, twy, rwyB, white, yellow]) scene.add(b.mesh());
+    const grassMesh = grass.mesh(); scene.add(grassMesh);
+    for (const b of [apron, twy, rwyB, white, yellow]) scene.add(b.mesh());
     const lg = new THREE.BufferGeometry();
     lg.setAttribute('position', new THREE.Float32BufferAttribute(lights, 3)); lg.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     const pts = new THREE.Points(lg, new THREE.PointsMaterial({ size: 2.4, sizeAttenuation: false, vertexColors: true, toneMapped: false })); pts.position.copy(v3(o.e, 0, o.n)); scene.add(pts);
@@ -194,10 +206,12 @@
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, toneMapped: false })); sp.scale.set(6, 3, 1); sp.position.copy(v3(p.e, 2.4, p.n)); near(sp, p.e, p.n, 900);
     }
     const field = g.Airfield.build(scene, ap);
-    return { ap, field, tower: field.tower, detail, lamps: pts.material, taxiLights };
+    const side = g.Airside ? g.Airside.build(scene, ap, field.tower) : null;
+    return { ap, field, tower: field.tower, detail, lamps: pts.material, taxiLights, grassMesh, side };
   }
 
   function city(scene, ap) {
+    const cg = new THREE.Group(); scene.add(cg);
     const o = ap.center, busy = new Set(), key = (e, n) => Math.round(e / 160) + ',' + Math.round(n / 160);
     const mark = (p, r) => { for (let a = -r; a <= r; a += 160) for (let b = -r; b <= r; b += 160) busy.add(key(p.e + a, p.n + b)); };
     for (const t of ap.data.taxiways) for (const q of t.pts) mark(P(q), 320);
@@ -222,7 +236,7 @@
       for (let i = d.scale.y > 40 ? 6 : 2; i > 0; i--) { wp.push(d.position.x + (rnd() - 0.5) * d.scale.x * 1.1, 1.5 + rnd() * d.scale.y, d.position.z + (rnd() - 0.5) * d.scale.z * 1.1); const warm = rnd() < 0.7; wc.push(warm ? 1 : 0.75, warm ? 0.78 : 0.88, warm ? 0.45 : 1); }
       k++;
     }
-    mesh.count = k; mesh.position.copy(v3(o.e, -0.9, o.n)); mesh.frustumCulled = false; scene.add(mesh);
+    mesh.count = k; mesh.position.copy(v3(o.e, -0.9, o.n)); mesh.frustumCulled = false; cg.add(mesh);
     // 樹：成片種在建物之間的空地
     const crown = new THREE.ConeGeometry(0.5, 1, 6); crown.translate(0, 0.5, 0);
     const T = 2600, trees = new THREE.InstancedMesh(crown, lambert(0xffffff), T), tint = [];
@@ -237,7 +251,7 @@
         d.updateMatrix(); trees.setMatrixAt(n2, d.matrix); tint.push(rnd()); n2++;
       }
     }
-    trees.count = n2; trees.position.copy(mesh.position); trees.frustumCulled = false; scene.add(trees);
+    trees.count = n2; trees.position.copy(mesh.position); trees.frustumCulled = false; cg.add(trees);
     const jp = ap.icao.startsWith('RJ') || ap.icao.startsWith('RO');
     const leaves = () => {
       const k2 = ground.key || 'summer';
@@ -258,9 +272,10 @@
       }
       if (pts.length > 2) road.ribbon(pts, i < 2 ? 22 : 10, 2);
     }
-    scene.add(road.mesh());
+    cg.add(road.mesh());
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); wg.setAttribute('color', new THREE.Float32BufferAttribute(wc, 3));
-    const windows = new THREE.Points(wg, new THREE.PointsMaterial({ size: 1.7, sizeAttenuation: false, vertexColors: true, toneMapped: false })); windows.position.copy(mesh.position); windows.visible = false; scene.add(windows);
+    const windows = new THREE.Points(wg, new THREE.PointsMaterial({ size: 1.7, sizeAttenuation: false, vertexColors: true, toneMapped: false })); windows.position.copy(mesh.position); windows.visible = false; cg.add(windows);
+    windows.userData.cg = cg;
     return windows;
   }
 
@@ -308,7 +323,7 @@
     const sky = g.Sky.create(renderer, scene, hemi, sun, camera);
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(1600000, 1600000), lambert(0x3d6a8a, { depthWrite: false })); sea.rotation.x = -Math.PI / 2; sea.renderOrder = -3; scene.add(sea);
     // 跟座標有關的東西（陸地、地形、機場）放在一個群組裡，換座標中心時整組重建
-    let framed, relief, ring;
+    let framed, relief, ring, earth = null;
     const papi = [], fields = [];
     // 機場很多，飛近了才建模（一次一座）
     const built = new Set();
@@ -326,6 +341,9 @@
       framed = new THREE.Group(); scene.add(framed);
       land(framed);
       relief = terrain(framed);
+      if (earth) earth.dispose();
+      earth = g.Earth ? g.Earth.create(framed, ground) : null; g.__earth = earth;
+      if (earth) ground.trees.push(() => earth.setSeason(ground.key));
       ring = songshanSights(framed);
     }
     build();
@@ -506,6 +524,7 @@
         c.position.copy(v3(wrap(d.e, s.e), d.h, wrap(d.n, s.n)));
       }
       const env = sky.update(o.env || { tod: 'day', sky: 'clear' }, s, { ground, on: L ? L.landing || L.taxi : !s.onGround ? s.h < 3000 : s.throttle > 0.3 || Math.hypot(s.v.x, s.v.y) > 2 }, dt);
+      if (earth) earth.update(s, env, dt);
       deck.visible = s.h > 3600;
       if (deck.visible) {
         deck.position.set(s.e, 2100, -s.n);
@@ -535,8 +554,10 @@
         shade.visible = false;
         sun.intensity *= 1.5; hemi.intensity *= 0.8; // 直射光加強，影子才看得出來
       } else sun.target.position.set(0, 0, 0);
-      for (const fl of fields) { fl.city.visible = env.dim; fl.taxiLights.visible = env.dim; fl.lamps.size = env.night ? 3.4 : 2.4; }
+      for (const fl of fields) { const own = earth && earth.hasCity(fl.ap.icao); fl.city.userData.cg.visible = !own; fl.city.visible = env.dim && !own; fl.taxiLights.visible = env.dim; fl.lamps.size = env.night ? 3.4 : 2.4; }
       for (const fl of fields) for (const d of fl.detail) d.obj.visible = Math.abs(d.e - s.e) < d.r && Math.abs(d.n - s.n) < d.r;
+      for (const fl of fields) if (fl.side && fl.grp.visible) fl.side.update(s, env, t, o.wind);
+      for (const fl of fields) fl.grassMesh.visible = !(earth && earth.covered(fl.ap.center.e, fl.ap.center.n));
       for (const fl of fields) fl.grp.visible = Math.hypot(s.e - fl.ap.center.e, s.n - fl.ap.center.n) < scene.fog.far + 12000;
       renderer.render(scene, camera);
       if (o.view === 'cabin' && jet) {

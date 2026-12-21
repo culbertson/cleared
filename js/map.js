@@ -20,6 +20,104 @@
     x.beginPath(); x.moveTo(q[0], q[1] - 15 + (up ? -3 : 3)); x.lineTo(q[0] + 4, q[1] - 15 + (up ? -3 : 3)); x.lineTo(q[0] + 4, q[1] - 15 + (up ? 1 : -1)); x.stroke();
   }
 
+  // ---------- 地圖頁的底圖：地形陰影、10m 海岸、湖、河、國界、城市 ----------
+  // 資料（Natural Earth 10m、AWS Terrain Tiles）第一次開地圖才載入
+  let data = null, loading = false;
+  const hooks = [];
+  function ensureData(cb) {
+    if (data) return;
+    if (cb) hooks.push(cb);
+    if (loading) return;
+    loading = true;
+    let left = 2;
+    const done = () => { if (--left) return; decode(); loading = false; hooks.splice(0).forEach(f => f()); };
+    for (const f of ['js/data/mapdata.js', 'js/data/relief-world.js']) { const sc = document.createElement('script'); sc.src = f; sc.onload = done; sc.onerror = done; document.head.appendChild(sc); }
+  }
+  function unpackLine(a) { const n = a.length / 2, out = new Float32Array(a.length); let x = 0, y = 0; for (let i = 0; i < n; i++) { x = i ? x + a[2 * i] : a[0]; y = i ? y + a[2 * i + 1] : a[1]; out[2 * i] = x / 1000; out[2 * i + 1] = y / 1000; } return out; }
+  function decode() {
+    const M = g.MAPDATA; if (!M) return;
+    const span = l => { let a = 1e9, b = -1e9; for (let i = 0; i < l.length; i += 2) { a = Math.min(a, l[i]); b = Math.max(b, l[i]); } return b - a; };
+    data = {
+      land: M.land.map(p => p.map(unpackLine)).filter(p => span(p[0]) < 180),
+      lakes: M.lakes.map(p => p.map(unpackLine)).filter(p => span(p[0]) < 180),
+      rivers: M.rivers.map(unpackLine), borders: M.borders.map(unpackLine), places: M.places
+    };
+  }
+  const RAMP = [[0, [196, 214, 160]], [150, [214, 220, 160]], [500, [208, 200, 146]], [1000, [196, 176, 132]], [2000, [176, 148, 112]], [3200, [168, 150, 134]], [4500, [214, 208, 200]], [6500, [250, 250, 250]]];
+  function tint(h) {
+    let i = 1; while (i < RAMP.length - 1 && h > RAMP[i][0]) i++;
+    const [h0, c0] = RAMP[i - 1], [h1, c1] = RAMP[i], t = Math.min(1, Math.max(0, (h - h0) / (h1 - h0)));
+    return [c0[0] + (c1[0] - c0[0]) * t, c0[1] + (c1[1] - c0[1]) * t, c0[2] + (c1[2] - c0[2]) * t];
+  }
+  const base = { key: '', canvas: null };
+  function drawBase(x, w, h, o, C) {
+    if (!(w > 0 && h > 0)) return;
+    const F = Nav.frame, K = Math.cos(F.clat * R) * 111320, MM = 110574, ppm = o.ppm, rot = (o.rot || 0) * R, c = Math.cos(rot), s = Math.sin(rot);
+    const wrap = d => d - 360 * Math.round(d / 360);
+    const sc = (x.getTransform && x.getTransform().a) || 1;
+    const key = [w, h, sc, Math.round(o.cx), Math.round(o.cn), ppm, o.rot || 0, F.lat, F.lon, !!data].join();
+    if (base.key === key && base.canvas) { x.drawImage(base.canvas, 0, 0, w, h); return; }
+    const cv = base.canvas || (base.canvas = document.createElement('canvas'));
+    cv.width = Math.round(w * sc); cv.height = Math.round(h * sc);
+    const b = cv.getContext('2d'); b.setTransform(sc, 0, 0, sc, 0, 0); b.lineJoin = b.lineCap = 'round';
+    b.fillStyle = C.bg; b.fillRect(0, 0, w, h);
+    // 緯經度 → 畫面
+    const sx = (lon, l0) => (wrap(lon - F.lon + 0) + 0), proj = (lon, lat, ref) => {
+      const e = (wrap(ref - F.lon) + wrap(lon - ref)) * K, n = (lat - F.lat) * MM, de = e - o.cx, dn = n - o.cn;
+      return [w / 2 + (de * c - dn * s) * ppm, h / 2 - (de * s + dn * c) * ppm];
+    };
+    const path = (arr, close) => { b.beginPath(); for (const l of arr) { const ref = l[0]; for (let i = 0; i < l.length; i += 2) { const q = proj(l[i], l[i + 1], ref); i ? b.lineTo(q[0], q[1]) : b.moveTo(q[0], q[1]); } if (close) b.closePath(); } };
+    if (data) {
+      b.fillStyle = C.land;
+      for (const p of data.land) { path(p, true); b.fill('evenodd'); }
+      // 地形陰影
+      const step = 2, gw = Math.ceil(w / step), gh = Math.ceil(h / step), im = b.createImageData(gw, gh), d = im.data;
+      const at = (sxp, syp) => { const u = (sxp - w / 2) / ppm, v = (h / 2 - syp) / ppm, e = o.cx + u * c + v * s, n = o.cn - u * s + v * c; return g.Relief.mapHeight(F.lat + n / MM, F.lon + e / K); };
+      const dm = 2 * step / ppm, ex = Math.min(14, Math.max(1, dm / 1800));
+      for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+        const px = i * step + step / 2, py = j * step + step / 2, hh = at(px, py), o4 = (j * gw + i) * 4;
+        if (hh < 3) continue;
+        const dzx = at(px + step, py) - at(px - step, py), dzy = at(px, py + step) - at(px, py - step);
+        const gx = dzx / dm * ex, gy = dzy / dm * ex; // 畫面 x 向右、y 向下
+        const L = (gx * 0.6 + gy * 0.6) ; // 光從西北來：往西北升的坡亮
+        const sh = Math.min(1.25, Math.max(0.55, 0.92 - L * 1.1));
+        const t = tint(hh);
+        d[o4] = Math.min(255, t[0] * sh); d[o4 + 1] = Math.min(255, t[1] * sh); d[o4 + 2] = Math.min(255, t[2] * sh); d[o4 + 3] = 255;
+      }
+      const tmp = document.createElement('canvas'); tmp.width = gw; tmp.height = gh; tmp.getContext('2d').putImageData(im, 0, 0);
+      b.imageSmoothingEnabled = true; b.drawImage(tmp, 0, 0, gw * step, gh * step);
+      // 湖
+      b.fillStyle = C.bg; for (const p of data.lakes) { path(p, true); b.fill('evenodd'); }
+      b.strokeStyle = 'rgba(70,120,160,.75)'; b.lineWidth = 0.8; for (const p of data.lakes) { path(p, true); b.stroke(); }
+      // 海岸
+      b.strokeStyle = 'rgba(60,100,135,.9)'; b.lineWidth = ppm > 0.0005 ? 1.3 : 0.9; for (const p of data.land) { path(p, true); b.stroke(); }
+      // 河
+      if (ppm > 0.00005) { b.strokeStyle = 'rgba(86,148,196,.85)'; b.lineWidth = ppm > 0.0006 ? 1.3 : 0.8; path(data.rivers, false); b.stroke(); }
+      // 國界
+      b.strokeStyle = 'rgba(122,70,150,.7)'; b.lineWidth = 1; b.setLineDash([5, 3]); path(data.borders, false); b.stroke(); b.setLineDash([]);
+    } else {
+      for (const land of Nav.LAND) { b.fillStyle = C.land; b.beginPath(); land.forEach((p, i) => { const q = [w / 2 + ((p.e - o.cx) * c - (p.n - o.cn) * s) * ppm, h / 2 - ((p.e - o.cx) * s + (p.n - o.cn) * c) * ppm]; i ? b.lineTo(q[0], q[1]) : b.moveTo(q[0], q[1]); }); b.fill(); }
+    }
+    // 城市名
+    if (data) {
+      const need = ppm < 0.00004 ? 6000000 : ppm < 0.00009 ? 2500000 : ppm < 0.00025 ? 1000000 : ppm < 0.0007 ? 400000 : 0;
+      const occ = [];
+      const list = data.places.slice().sort((a, p) => p[4] - a[4]);
+      for (const [name, zh, lat, lon, pop, , cap] of list) {
+        if (pop < need && !(cap && ppm > 0.00012 && pop > 800000)) continue;
+        const q = proj(lon, lat, lon); if (q[0] < 0 || q[1] < 0 || q[0] > w || q[1] > h) continue;
+        const t = zh || name; b.font = '500 10px Roboto, -apple-system, sans-serif'; const tw = b.measureText(t).width + 4;
+        const r = [q[0] + 4, q[1] - 6, tw, 12];
+        if (occ.some(o2 => r[0] < o2[0] + o2[2] && r[0] + r[2] > o2[0] && r[1] < o2[1] + o2[3] && r[1] + r[3] > o2[1])) continue;
+        occ.push(r);
+        b.fillStyle = 'rgba(60,48,30,.9)'; b.beginPath(); b.arc(q[0], q[1], cap ? 2.8 : 2, 0, 7); b.fill();
+        b.textAlign = 'left'; b.textBaseline = 'middle'; b.lineWidth = 2.5; b.strokeStyle = 'rgba(255,255,255,.8)'; b.strokeText(t, q[0] + 5, q[1]); b.fillStyle = '#3a2f1e'; b.fillText(t, q[0] + 5, q[1]);
+      }
+    }
+    base.key = key;
+    x.drawImage(cv, 0, 0, w, h);
+  }
+
   function draw(x, w, h, o) {
     const C = o.light ? LIGHT : DARK;
     const rot = (o.rot || 0) * R, c = Math.cos(rot), s = Math.sin(rot), ppm = o.ppm;
@@ -43,6 +141,7 @@
     const airportView = ppm > 0.02;
     x.fillStyle = o.light && airportView ? '#e6ddc7' : C.bg; x.fillRect(0, 0, w, h);
     if (o.light && airportView) { /* 機場圖整片當陸地 */ }
+    else if (o.light && g.Relief && g.Relief.mapHeight) { ensureData(() => { base.key = ''; if (g.Chart.onData) g.Chart.onData(); }); drawBase(x, w, h, o, C); }
     else if (ppm < 0.00012) for (const c of g.GEO.world) poly(c.map(([lon, lat]) => Nav.xy(lat, lon)), C.land);
     else for (const land of Nav.LAND) poly(land, C.land);
     if (C.grid && !airportView && !rot) {
@@ -165,5 +264,5 @@
     const a = Math.min(...es), b = Math.max(...es), c = Math.min(...ns), d = Math.max(...ns);
     return { cx: (a + b) / 2, cn: (c + d) / 2, ppm: Math.min((w - pad * 2) / Math.max(b - a, 1), (h - pad * 2) / Math.max(d - c, 1)) };
   }
-  g.Chart = { draw, fit };
+  g.Chart = { draw, fit, ensureData };
 })(window);

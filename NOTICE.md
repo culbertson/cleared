@@ -20,7 +20,19 @@ The data is provided "as is" without warranty of any kind, express or implied, i
 ## 其他機場
 沒有可公開轉載的官方資料者，進離場程序由遊戲產生，畫面與航圖標示「模擬」。
 
-## 地形 — js/data/terrain.js
+## 衛星影像 — img/<ICAO>/t*.jpg
+Contains modified Copernicus Sentinel data (2025–2026)，Sentinel-2 L2A，取自 AWS Open Data（https://registry.opendata.aws/sentinel-2-l2a-cogs/）；去雲、合成與裁切由 tools/imagery.py 完成。Copernicus Sentinel 資料依歐盟 Regulation (EU) No 1159/2013 免費開放使用。
+
+## 土地覆蓋 — img/<ICAO>/lc.png
+© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium，CC BY 4.0（https://esa-worldcover.org/）。
+
+## 建築、道路與高樓 — img/<ICAO>/bld.bin、roads.json、tall.json
+© OpenStreetMap contributors，Open Database License（https://www.openstreetmap.org/copyright）；建築輪廓已簡化成外接矩形與高度。
+
+## 地圖底圖 — js/data/mapdata.js、js/data/relief-world.js
+Natural Earth 10m（公眾領域，https://www.naturalearthdata.com/）；世界地形陰影來自下列 Terrain Tiles。
+
+## 地形 — js/data/terrain.js、js/data/terrain/*.js、js/data/relief-world.js
 AWS Terrain Tiles（Mapzen / Tilezen），含：
 - ArcticDEM terrain data: DEM(s) created from DigitalGlobe, Inc., imagery and funded under National Science Foundation awards 1043681, 1559691, and 1542736
 - Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017

@@ -120,7 +120,7 @@
           tile('flight', '航班飛行', '選飛機、塗裝與航線', () => hangar.open()),
           tile('chart', '航圖', `${Object.keys(Nav.airports).length} 座機場`, () => openPlates(chartAp, Nav.airports[chartAp].ends[0].id)),
           saved ? tile('quick', '恢復飛行', `${saved.jet ? saved.o.dep + ' → ' + saved.o.arr : '教練機'}・已飛 ${Math.floor(saved.t / 60)} 分`, resumeFlight) : tile('help', '怎麼玩', '新手操作說明', showHelp)),
-        el('p', { className: 'credit' }, '請橫向遊玩並打開聲音。機場資料 © OpenStreetMap contributors；海岸線 Natural Earth；頻率 OurAirports；台灣航點與程序整理自民航局 eAIP（AIRAC 05/26）、美國程序來自 FAA CIFP（不保證正確，不可用於實際飛航）；全球航點航路 FlightGear navdata（GPL，2013 年版）；地形 AWS Terrain Tiles（SRTM 等）；即時天氣 Open-Meteo.com（CC BY 4.0）。僅供遊戲，不可用於真實飛航。')),
+        el('p', { className: 'credit' }, '請橫向遊玩並打開聲音。機場資料 © OpenStreetMap contributors；海岸線 Natural Earth；頻率 OurAirports；台灣航點與程序整理自民航局 eAIP（AIRAC 05/26）、美國程序來自 FAA CIFP（不保證正確，不可用於實際飛航）；全球航點航路 FlightGear navdata（GPL，2013 年版）；地形 AWS Terrain Tiles（SRTM 等）；衛星影像 Contains modified Copernicus Sentinel data (2025–2026)；土地覆蓋 © ESA WorldCover project 2021 (CC BY 4.0)；建築與道路 © OpenStreetMap contributors (ODbL)；地圖底圖 Natural Earth；即時天氣 Open-Meteo.com（CC BY 4.0）。僅供遊戲，不可用於真實飛航。')),
       el('div', { className: 'side' },
         side('sound', prefs.sfx !== false ? '音效開' : '音效關', () => toggle('sfx'), prefs.sfx === false),
         side('voice', prefs.voice ? '語音開' : '語音關', () => toggle('voice'), !prefs.voice),
@@ -503,6 +503,12 @@
     fixOpts(); store.set('cleared.opts2', opt);
     initSound();
     const o = { ...opt, ...(mission ? mission.opt : {}), ...over };
+    // 先把這趟用到的機場地形載進來（每座機場一個檔）
+    if (!o.terrOK && typeof Relief !== 'undefined' && Relief.ensure) {
+      toast('載入地形中…', 3);
+      Relief.ensure(o.type === 'FT1' ? ['RCSS'] : [o.dep, o.arr]).then(() => start(mission, { ...over, terrOK: true }));
+      return;
+    }
     if (o.wx === 'live') {
       const a = o.type === 'FT1' ? 'RCSS' : o.dep, b = o.type === 'FT1' ? 'RCSS' : o.arr;
       if (!o.wxTried) {
@@ -947,6 +953,7 @@
     return { player: { e: s.e, n: s.n, hdg: Flight.attitude(s).hdg }, plan: G.jet ? atc.nav.plan : null, wp: G.jet ? atc.nav.wp : 0, route: atc.route && atc.route.pts, traffic: atc.traffic, vfr: !G.jet, direct: atc.assigned.direct };
   }
   let showWp = true;
+  Chart.onData = () => { try { drawSetupMap(); drawFull(); } catch (e) { /* 地圖沒開 */ } };
   function drawFull() {
     if (!G || $('full').style.display !== 'block') return;
     const data = mapData();
@@ -1416,7 +1423,7 @@
     const ops = G.jet
       ? { id: G.id, jet: true, type: G.o.plane, stage: atc.stage, dep: G.o.dep, arr: G.o.arr, depStand: atc.depStand, arrStand: atc.arrStand, gateStart: G.o.start === 'gate', route: atc.route }
       : { id: G.id, jet: false, type: 'trainer', stage: atc.stage, dep: 'RCSS', arr: 'RCSS', depStand: atc.stand, arrStand: atc.stand, gateStart: G.o.tstart === 'apron', route: atc.route };
-    world.render(s, { ops, season: G.season, shadows: prefs.shadow !== false, belt: !!G.sw.seat || s.h < 3000, view: G.view, livery: Hangar.colorOf(G.o.livery), walk: G.walk, lights: Panels.lightsNow(G), shake: motion(Math.min(dt, 0.05)), env: G.env, traffic: atc.traffic, route: atc.route, cockpit: G.view === 'cockpit' ? cockpitData(r, dt, turnRate) : null }, dt);
+    world.render(s, { ops, wind: G.windNow, season: G.season, shadows: prefs.shadow !== false, belt: !!G.sw.seat || s.h < 3000, view: G.view, livery: Hangar.colorOf(G.o.livery), walk: G.walk, lights: Panels.lightsNow(G), shake: motion(Math.min(dt, 0.05)), env: G.env, traffic: atc.traffic, route: atc.route, cockpit: G.view === 'cockpit' ? cockpitData(r, dt, turnRate) : null }, dt);
 
     const as = atc.assigned, ap = s.ap;
     const target = G.jet && atc.nav.plan[atc.nav.wp];
