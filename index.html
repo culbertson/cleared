@@ -118,6 +118,8 @@
   #pop.rfs[style*="block"] { display: flex !important; flex-direction: column; }
   #pop.rfs h3 { margin: 0 -30px 8px -8px; flex: none; }
   #pop.rfs .pscroll { flex: 1; min-height: 0; overflow: auto; padding-bottom: 8px; touch-action: pan-y; }
+  #pop .morehint { display: none; position: sticky; bottom: 0; height: 24px; margin: -24px -8px 0; padding-top: 8px; text-align: center; font-size: 10px; color: #cfe8f5; pointer-events: none; background: linear-gradient(to bottom, rgba(30, 36, 43, 0), rgba(30, 36, 43, .96) 70%); }
+  #pop.more .morehint { display: block; }
   #pop.rfs.more::after { content: '▼ 往下滑還有'; position: absolute; left: 0; right: 30px; bottom: 0; height: 26px; padding-top: 9px; text-align: center; font-size: 10px; color: #cfe8f5; pointer-events: none; background: linear-gradient(to bottom, rgba(30, 36, 43, 0), rgba(30, 36, 43, .96) 70%); }
   .ptabs { position: absolute; right: 2px; top: 34px; bottom: 4px; display: flex; flex-direction: column; gap: 3px; }
   .ptabs button { width: 24px; flex: 1 1 0; height: auto; max-height: 34px; min-height: 0; padding: 0; font-size: 12px; font-weight: 700; border-radius: 2px; }

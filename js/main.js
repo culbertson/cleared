@@ -932,12 +932,20 @@
     box.className = 'h ' + out.cls; box.innerHTML = '';
     if (/rfs/.test(out.cls)) {
       // 標題和分頁鈕固定，其餘放進自己會捲動的區塊
-      const fixed = out.nodes.filter(n => n.tagName === 'H3' || (n.classList && n.classList.contains('ptabs'))), sc = el('div', { className: 'pscroll' }, ...out.nodes.filter(n => !fixed.includes(n)));
-      box.append(...fixed, sc); sc.scrollTop = same ? top : 0;
+      const fixed = out.nodes.filter((n, i) => (i === 0 && n.tagName === 'H3') || (n.classList && n.classList.contains('ptabs'))), sc = el('div', { className: 'pscroll' }, ...out.nodes.filter(n => !fixed.includes(n)));
+      box.onscroll = null; box.append(...fixed, sc); sc.scrollTop = same ? top : 0;
       // 下面還有內容時，底部亮一條「▼」提示，滑動才知道還有
       const hint = () => box.classList.toggle('more', sc.scrollHeight - sc.clientHeight - sc.scrollTop > 3);
       sc.addEventListener('scroll', hint, { passive: true }); hint(); setTimeout(hint, 60);
-    } else { box.append(...out.nodes); box.scrollTop = same ? top : 0; }
+    } else {
+      // 通話、檢查表、飛行電腦、配平、自駕：整個面板自己捲動（標題 sticky），一樣加「還有」提示
+      box.append(...out.nodes); box.scrollTop = same ? top : 0;
+      if (!/\bsel\b/.test(out.cls)) {
+        box.append(el('div', { className: 'morehint' }, '▼ 往下滑還有'));
+        const hint = () => box.classList.toggle('more', box.scrollHeight - box.clientHeight - box.scrollTop > 3);
+        box.onscroll = hint; hint(); setTimeout(hint, 60);
+      } else box.onscroll = null;
+    }
   }
 
   // ---- 航圖 ----
