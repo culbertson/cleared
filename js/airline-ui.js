@@ -79,6 +79,15 @@
           el('div', { className: 'al-card' }, el('div', { className: 'gr' }, el('b', null, `${apName(j.dep)} → ${apName(j.arr)}`), el('small', null, `${c ? craftTitle(c) : ''}・${j.ferry ? '調機（沒有載客）' : `旅客 ${j.pax} 人、貨 ${(j.cargo / 1000).toFixed(1)} 噸・預估淨利 ${money(j.pay.net)}`}`)),
             el('div', { className: 'acts' }, btn('出發', () => H.flyJob(), 'go'), btn('取消', () => { A.cancel(S); save(); draw(); }))));
       }
+      // 你的執照：沒有執照就不能自己開，只能聘電腦機長
+      if (H.licInfo) {
+        const L = H.licInfo();
+        out.push(el('div', { className: 'al-h' }, '你的執照'), el('div', { className: 'al-card' }, el('div', { className: 'gr' },
+          el('b', null, L.title), el('small', null, `飛行時數 ${L.hours} 小時・機型檢定：${L.types.length ? L.types.join('、') : '無'}`),
+          el('small', { className: L.medOk ? '' : 'al-neg' }, L.medOk ? `Class 1 體檢有效，還有 ${L.medDays} 天（到第 ${L.medDay} 天）` : 'Class 1 體檢已過期，不能自己開飛機'),
+          el('small', null, '現實規則：收費載客要 CPL/IR，開哪一型要有那一型的機型檢定，體檢每 12 個月一次；持 CPL 時每趟外聘機長，有 ATPL 才能自己當機長。沒有執照也能聘電腦機長替你飛。')),
+          el('div', { className: 'acts' }, btn('考照／機型檢定', () => L.openCareer()), btn(`續檢 $${L.medFee}`, () => act(L.renew())))));
+      }
       out.push(el('div', { className: 'al-h' }, '公司狀況'), el('div', { className: 'al-grid' },
         stat('現金', money(S.cash), S.cash < 0 ? 'al-neg' : ''), stat('淨值（現金＋飛機−貸款）', money(nw)), stat('機隊', `${S.fleet.length} 架`), stat('機長', `${S.pilots.length} 位`), stat('聲望', S.rep.toFixed(0) + ' / 100'),
         stat('你飛過', `${st.flights} 趟・${st.hours.toFixed(0)} 小時`), stat('電腦機長飛過', `${st.aiFlights} 趟`), stat('載運旅客', st.pax.toLocaleString() + ' 人'), stat('貨運', (st.cargo / 1000).toFixed(0) + ' 噸'), stat('累計營收', short(st.revenue)), stat('累計支出', short(st.costs)), stat('事故', st.crashes + ' 次')));
@@ -96,6 +105,11 @@
       const cur = idle.find(c => c.id === pickCraft) || idle[0]; pickCraft = cur.id;
       const out = [el('div', { className: 'al-chips' }, ...idle.map(c => btn(`${c.reg} ${c.type}・${c.loc}`, () => { pickCraft = c.id; draw(); }, 'al-chip' + (c === cur ? ' on' : ''))))];
       out.push(el('div', { className: 'al-card' }, el('div', { className: 'gr' }, el('b', null, craftTitle(cur)), el('small', null, `停在 ${apName(cur.loc)}・狀況 ${Math.round(cur.cond)}%${cur.cond < 50 ? '（要先維修）' : ''}`), condBar(cur.cond))));
+      const lic = H.licence ? H.licence(cur.type) : { ok: true };
+      if (!lic.ok) out.push(el('div', { className: 'al-card' }, el('div', { className: 'gr' }, el('b', { className: 'al-neg' }, '你不能親自開這架飛機'), el('small', null, lic.why)),
+        el('div', { className: 'acts' }, btn('考照／機型檢定', () => H.licInfo().openCareer()))));
+      else if (lic.why) out.push(el('p', { className: 'muted' }, lic.why));
+      const guard = fn => () => { if (!lic.ok) return say(lic.why); fn(); };
       out.push(el('div', { className: 'al-h' }, `從 ${apName(cur.loc)} 出發的任務`));
       const list = A.jobs(S, cur);
       if (!list.length) out.push(el('p', { className: 'muted' }, '這架飛機從這裡沒有可飛的任務（航程或機場限制），試試調機。'));
@@ -103,12 +117,12 @@
         const tag = j.rush ? el('span', { className: 'al-tag rush' }, '急件') : null, kind = el('span', { className: 'al-tag ' + j.kind }, j.kind === 'cargo' ? '貨運' : j.kind === 'vip' ? '商務包機' : '客運');
         out.push(el('div', { className: 'al-card' }, el('div', { className: 'gr' }, el('b', null, kind, tag, `${apName(j.arr)}`), el('small', null, `${j.nm} nm・約 ${j.pay.hours} 小時・${j.pax ? `旅客 ${j.pax} 人` : ''}${j.pax && j.cargo ? '、' : ''}${j.cargo ? `貨 ${(j.cargo / 1000).toFixed(1)} 噸` : ''}・期限 ${Math.max(0, Math.ceil(j.due - S.day))} 天內`),
           el('small', null, `運費 ${money(j.pay.gross)}・預估成本 ${money(j.pay.fuel + j.pay.fees + j.pay.maint)}`)),
-          el('div', { className: 'acts' }, el('b', { className: j.pay.net >= 0 ? 'al-pos' : 'al-neg' }, '淨利 ' + short(j.pay.net)), btn('接單', () => act(A.accept(S, cur.id, j), () => H.flyJob()), 'go'))));
+          el('div', { className: 'acts' }, el('b', { className: j.pay.net >= 0 ? 'al-pos' : 'al-neg' }, '淨利 ' + short(j.pay.net)), btn('接單', guard(() => act(A.accept(S, cur.id, j), () => H.flyJob())), lic.ok ? 'go' : ''))));
       }
       // 調機：沒有運費，只花油錢和起降費
       const dests = Object.keys(Nav.airports).filter(a => A.okPair(cur.type, cur.loc, a)).sort((a, b) => Nav.gcNm(cur.loc, a) - Nav.gcNm(cur.loc, b));
       const sel = el('select', null, ...dests.map(a => el('option', { value: a }, `${apName(a)}（${Math.round(Nav.gcNm(cur.loc, a))} nm）`)));
-      out.push(el('div', { className: 'al-h' }, '調機（空機飛過去，不收運費）'), el('div', { className: 'al-form', style: 'display:flex;gap:6px;max-width:none' }, sel, btn('調機出發', () => act(A.ferry(S, cur.id, sel.value), () => H.flyJob()), 'go')));
+      out.push(el('div', { className: 'al-h' }, '調機（空機飛過去，不收運費）'), el('div', { className: 'al-form', style: 'display:flex;gap:6px;max-width:none' }, sel, btn('調機出發', guard(() => act(A.ferry(S, cur.id, sel.value), () => H.flyJob())), lic.ok ? 'go' : '')));
       return out;
     }
 

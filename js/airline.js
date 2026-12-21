@@ -26,7 +26,8 @@
   };
   const TYPE_ORDER = Object.keys(SPEC);
   const START_CASH = 800000, START_REP = 30;
-  const TURN_H = 1.0;                      // 落地到下一次起飛的整備時間（小時）
+  const CAPTAIN_RATE = 160, MED_FEE = 400, MED_DAYS = 365;   // 你持 CPL 時外聘機長每小時多少、Class 1 體檢費與有效天數（現實：12 個月）
+  const TURN_H = 1.0;                     // 落地到下一次起飛的整備時間（小時）
   const DAY_H = 14;                        // 電腦飛行員一天可以排的飛行時數
   const START_MULT = { gate: 1, runway: 0.85, cruise: 0.4, approach: 0.28 };
 
@@ -65,7 +66,7 @@
     const hub = o.hub || 'RCTP';
     const s = {
       v: 1, name: o.name || '藍鵲航空', code: (o.code || 'BL').toUpperCase().slice(0, 3), color: o.color || '#0f766e', hub, bases: [hub],
-      cash: START_CASH, loans: [], day: 0, rep: START_REP, fleet: [], pilots: [], job: null, taken: {}, nextId: 1,
+      cash: START_CASH, loans: [], day: 0, medUntil: MED_DAYS, rep: START_REP, fleet: [], pilots: [], job: null, taken: {}, nextId: 1,
       stats: { flights: 0, hours: 0, revenue: 0, costs: 0, pax: 0, cargo: 0, nm: 0, crashes: 0, aiFlights: 0 }, ledger: [], founded: new Date().toISOString().slice(0, 10)
     };
     log(s, '創立', `${s.name} 成立，基地 ${hub}`, 0);
@@ -197,9 +198,11 @@
       gross = Math.round(gross * mult);
       lines.push(`運費收入 $${gross.toLocaleString()}（${j.pax ? `旅客 ${r.pax ?? j.pax} 人` : ''}${j.cargo ? `${j.pax ? '、' : ''}貨 ${(carriedCargo / 1000).toFixed(1)} 噸` : ''}${frac < 0.995 ? `，只載了訂單的 ${Math.round(frac * 100)}%` : ''}${mult !== 1 ? `，係數 ×${mult.toFixed(2)}` : ''}${late ? '，逾期 −25%' : ''}）`);
     } else lines.push('調機飛行，沒有運費。');
-    const net = gross - fuelCost - fees - maint;
+    const capCost = r.captain ? Math.round(CAPTAIN_RATE * hours) : 0;
+    const net = gross - fuelCost - fees - maint - capCost;
     lines.push(`燃油 −$${fuelCost.toLocaleString()}（燒了 ${Math.round(r.burnedKg || 0).toLocaleString()} kg）、起降與地勤 −$${fees.toLocaleString()}、維修攤提 −$${maint.toLocaleString()}`);
-    s.cash += net; s.stats.revenue += gross; s.stats.costs += fuelCost + fees + maint; out.net = net;
+    if (capCost) lines.push(`你持 CPL 擔任副駕駛，外聘機長 −$${capCost.toLocaleString()}（取得 ATPL 後就不用了）。`);
+    s.cash += net; s.stats.revenue += gross; s.stats.costs += fuelCost + fees + maint + capCost; out.net = net;
     log(s, j.ferry ? '調機' : '運費', `${j.dep}→${j.arr} ${c.reg}`, net);
     // 飛機狀態
     const wear = hours * 0.42 + (r.fpm && Math.abs(r.fpm) > 360 ? Math.min(8, (Math.abs(r.fpm) - 360) / 70) : 0) + (r.violations || 0) * 0.3;
@@ -308,7 +311,16 @@
     s.cash -= amt; l.principal -= amt; if (l.principal <= 0) s.loans.splice(s.loans.indexOf(l), 1); log(s, '還款', `還款 $${amt.toLocaleString()}`, -amt); return { ok: true };
   }
 
+  // Class 1 體檢：12 個月有效，過期不能自己開飛機（電腦機長不受影響）。舊存檔沒有這個欄位就從今天起算一年
+  function medOk(s) { if (s.medUntil === undefined) s.medUntil = s.day + MED_DAYS; return s.day < s.medUntil; }
+  function renewMedical(s) {
+    if (s.cash < MED_FEE) return { ok: false, msg: `體檢費 $${MED_FEE} 不夠` };
+    s.cash -= MED_FEE; s.medUntil = Math.max(s.day, medOk(s) ? s.medUntil : 0) + MED_DAYS; log(s, '體檢', 'Class 1 體檢', -MED_FEE);
+    return { ok: true, msg: `體檢通過，有效到第 ${Math.floor(s.medUntil) + 1} 天（花 $${MED_FEE}）` };
+  }
+
   g.Airline = {
+    CAPTAIN_RATE, MED_FEE, MED_DAYS, medOk, renewMedical,
     SPEC, TYPE_ORDER, PRICE_SCALE, PREMIUM, TIME_MULT, START_CASH, create, market, buy, sell, repair, repairCost, jobs, quote, accept, ferry, cancel, settle, advance, candidates, hire, fire, assign, addBase, baseCost,
     borrow, repay, loanLimit, netWorth, value, newPrice, valueAt, fuelPrice, landingFee, ferryFee, okPair, weight, blockHours, burnKg, dateOf, craftOf, repF, START_MULT, fare
   };

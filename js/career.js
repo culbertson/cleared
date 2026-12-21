@@ -1,30 +1,46 @@
-// 生涯：階級、考照、固定角色
+// 生涯：執照、飛行時數、機型檢定、固定角色
+// 執照規則照 ICAO Annex 1（台灣民航局同）：PPL 40 小時、CPL 200 小時、ATPL 1,500 小時，
+// 收費載客要 CPL、當機長要 ATPL；每種機型還要自己的機型檢定（Type Rating）；體檢（Class 1）每 12 個月一次。
 (function (g) {
-  const TITLES = ['學員', '副駕駛', '資深副駕駛', '機長', '教師機長'];
+  const TITLES = ['學員（無執照）', 'PPL 私人駕駛', 'CPL/IR 商用駕駛', 'ATPL 航空運輸駕駛', 'ATPL・教師機長'];
   const base = { level: 'easy', events: 1, wx: 'random', tod: 'day', sky: 'clear', depRwy: '', arrRwy: '' };
-  // 第 i 個考試通過後升到 TITLES[i + 1]
+  const HLAB = { total: '總飛行時數', xc: '越野飛行', night: '夜航', inst: '儀器天氣飛行', lessons: '教學課' };
+  // 第 i 個考試通過後升到 TITLES[i + 1]。need 的時數單位是小時（用你飛過的紀錄算，教學課、自由飛行、公司任務都算）
   const EXAMS = [
     {
-      id: 'e1', title: '私人駕駛考試', sub: '藍鵲 FT-1・松山起落航線一圈', need: { lessons: 5 },
+      id: 'e1', title: '私人駕駛考試（PPL）', sub: '藍鵲 FT-1・松山起落航線一圈', need: { lessons: 5, total: 40 },
       opt: { ...base, type: 'FT1', mode: 'pattern', tstart: 'apron', events: 0, wx: 'calm' }, pass: { score: 70, viol: 1 },
       brief: '我是王考官。停機位出發，起飛繞一圈、落地、滑回來。塔台的話自己聽、自己覆誦，我只看不提醒。'
     },
     {
-      id: 'e2', title: '副駕駛升等考核', sub: 'A321neo・高雄進場，多雲有風', need: { flights: 5 },
+      id: 'e2', title: '商用駕駛與儀器檢定（CPL/IR）', sub: 'A321neo・高雄進場，多雲有風', need: { total: 200, xc: 20, night: 5, inst: 10 },
       opt: { ...base, type: 'jet', plane: 'A21N', dep: 'RCTP', arr: 'RCKH', start: 'approach', sky: 'cloud', wx: 'windy' }, pass: { score: 75, viol: 1 },
-      brief: '今天考進場。雲底不高，側風不小。跟著管制員做，落地要穩、要在中線上。'
+      brief: '今天考儀器進場。雲底不高，側風不小。跟著管制員做，落地要穩、要在中線上。'
     },
     {
-      id: 'e3', title: '機長航路考核', sub: 'A321neo・桃園到那霸全程，冷艙啟動', need: { flights: 12 },
+      id: 'e3', title: '航空運輸駕駛考核（ATPL）', sub: 'A321neo・桃園到那霸全程，冷艙啟動', need: { total: 1500, xc: 500, night: 100, inst: 75 },
       opt: { ...base, type: 'jet', plane: 'A21N', dep: 'RCTP', arr: 'ROAH', start: 'gate', level: 'real', sky: 'random', events: 1 }, pass: { score: 80, viol: 1 },
       brief: '全程考核，從冷艙開始。檢查表、放行許可、後推、設定自動駕駛，全部你自己來。我坐右座。'
     },
     {
-      id: 'e4', title: '教師機長考核', sub: '777-300ER・成田夜間雨天進場', need: { flights: 25 },
+      id: 'e4', title: '教師機長考核', sub: '777-300ER・成田夜間雨天進場', need: { total: 2000 },
       opt: { ...base, type: 'jet', plane: 'B77W', dep: 'RCTP', arr: 'RJAA', start: 'approach', tod: 'night', sky: 'rain', wx: 'windy', events: 2 }, pass: { score: 85, viol: 0 },
       brief: '最後一關。重機、夜間、下雨、側風。教別人之前，先讓我看你自己飛得多乾淨。'
     }
   ];
+
+  // 機型檢定：同一家族共用一張（A320 和 A321 同一張，737 NG 和 MAX 同一張）
+  const GROUP = { AT76: 'AT7', A20N: 'A320', A21N: 'A320', B38M: 'B737', B738: 'B737', A333: 'A330', A339: 'A330', A35K: 'A350', A359: 'A350', B78X: 'B787', B789: 'B787', B77W: 'B777', B748: 'B747', A388: 'A380' };
+  const GROUPS = {
+    AT7: ['ATR 72', 'AT76'], A320: ['A320 系列', 'A21N'], B737: ['737 系列', 'B738'], A330: ['A330 系列', 'A333'], A350: ['A350 系列', 'A35K'],
+    B787: ['787 系列', 'B789'], B777: ['777', 'B77W'], B747: ['747-8', 'B748'], A380: ['A380', 'A388']
+  };
+  const TYPE_EXAMS = Object.entries(GROUPS).map(([id, [name, plane]]) => ({
+    id: 't-' + id, typeGroup: id, title: `${name} 機型檢定`, sub: `${name}・高雄進場，有風`, need: { lv: 2 },
+    opt: { ...base, type: 'jet', plane, dep: 'RCTP', arr: 'RCKH', start: 'approach', sky: 'cloud', wx: 'windy' }, pass: { score: 75, viol: 1 },
+    brief: `${name} 的機型檢定。我只看你這型飛機飛得穩不穩：進場速度、配平、襟翼時機，還有落地。`
+  }));
+
   // 管制員：同一個單位永遠是同一個人
   const CREW = {
     tw: ['林', '黃', '張', '李', '吳', '蔡'], jp: ['佐藤', '鈴木', '高橋', '田中', '渡邊', '伊藤'],
@@ -37,12 +53,36 @@
     let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 9973;
     return CREW[region][h % CREW[region].length] + '管制員';
   }
-  // 能不能考：回傳 {ready, have, need, text}
-  function status(lv, lessonsDone, flights) {
-    const ex = EXAMS[lv];
-    if (!ex) return { ready: false, have: 1, need: 1, text: '已是最高階' };
-    const [kind, need] = Object.entries(ex.need)[0], have = kind === 'lessons' ? lessonsDone : flights;
-    return { ready: have >= need, have: Math.min(have, need), need, text: have >= need ? `可以參加${ex.title}！` : kind === 'lessons' ? `完成教學課 ${have}/${need} 可考照` : `成功飛行 ${have}/${need} 趟可考照` };
+
+  // 時數紀錄：分鐘。c.hrs = { total, xc, night, inst }
+  const emptyHrs = () => ({ total: 0, xc: 0, night: 0, inst: 0 });
+  const hours = m => (m / 60);
+  const hText = m => hours(m).toFixed(m >= 6000 ? 0 : 1);
+  // 一趟落地的飛行記進時數。f = { mins, xc, night, inst }
+  function addFlight(c, f) {
+    const h = c.hrs || (c.hrs = emptyHrs());
+    h.total += f.mins; if (f.xc) h.xc += f.mins; if (f.night) h.night += f.mins; if (f.inst) h.inst += f.mins;
   }
-  g.Career = { TITLES, EXAMS, controller, status };
-})(window);
+  // 能不能考下一張：回傳 { ready, frac, items, text }
+  function status(c, lessonsDone) {
+    const ex = EXAMS[c.lv];
+    if (!ex) return { ready: false, frac: 1, items: [], text: '已是最高階' };
+    const h = c.hrs || emptyHrs();
+    const items = Object.entries(ex.need).map(([k, need]) => {
+      const have = k === 'lessons' ? lessonsDone : hours(h[k] || 0);
+      return { k, label: HLAB[k], have: Math.min(have, need), raw: have, need, ok: have >= need, unit: k === 'lessons' ? '堂' : '小時' };
+    });
+    const ready = items.every(i => i.ok), frac = items.reduce((s, i) => s + i.have / i.need, 0) / items.length;
+    const lack = items.find(i => !i.ok);
+    return { ready, frac, items, text: ready ? `可以參加${ex.title}！` : `${TITLES[c.lv + 1].split(' ')[0]} 還差：${lack.label} ${lack.k === 'lessons' ? Math.floor(lack.have) : lack.have.toFixed(1)}/${lack.need} ${lack.unit}` };
+  }
+  // 公司任務：你能不能親自開這型飛機。medOk＝體檢有沒有過期
+  function airlineAccess(c, type, medOk) {
+    const grp = GROUP[type], name = grp ? GROUPS[grp][0] : type;
+    if (c.lv < 2) return { ok: false, why: `你還沒有商用駕駛執照（CPL/IR）。現實規則：收費載客一定要 CPL，你現在是「${TITLES[c.lv]}」。到「生涯」考照。` };
+    if (!(c.types || []).includes(grp)) return { ok: false, why: `你沒有「${name}」的機型檢定（Type Rating），不能開這型飛機。到「生涯」考。` };
+    if (medOk === false) return { ok: false, why: '你的 Class 1 體檢過期了，不能飛。到公司「總覽」頁續檢。' };
+    return { ok: true, captain: c.lv < 3, why: c.lv < 3 ? `你持 CPL，在公司裡擔任副駕駛：每趟要外聘一位機長（機長薪水算在成本）。取得 ATPL 才能自己當機長。` : '' };
+  }
+  g.Career = { TITLES, EXAMS, TYPE_EXAMS, GROUP, GROUPS, HLAB, controller, status, addFlight, airlineAccess, emptyHrs, hours, hText };
+})(typeof window !== 'undefined' ? window : globalThis);

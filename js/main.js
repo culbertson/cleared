@@ -69,6 +69,13 @@
   const career = store.get('cleared.career', { lv: 0 });
   const rank = () => Career.TITLES[career.lv];
   const flightsDone = () => logbook.filter(x => !x.crash).length;
+  // 舊存檔沒有時數：用飛行紀錄補（越野只算噴射機的點到點航班）
+  if (!career.hrs) {
+    career.hrs = Career.emptyHrs();
+    for (const x of logbook) if (!x.crash && x.mins) Career.addFlight(career, { mins: x.mins, xc: /→/.test(x.title) && x.title.split('→')[0] !== x.title.split('→')[1] });
+  }
+  career.types = career.types || [];
+  store.set('cleared.career', career);
 
   // ---- 首頁 ----
   function show(id) {
@@ -82,7 +89,7 @@
     G = null; jobMode = false; show('home');
     Sound.reset();
     const h = $('home'); h.innerHTML = '';
-    const st = Career.status(career.lv, Object.keys(lessonLog).length, flightsDone()), lv = career.lv + 1;
+    const st = Career.status(career, Object.keys(lessonLog).length), lv = career.lv + 1;
     const fp = logbook.reduce((s, x) => s + (x.crash ? 0 : x.mins * 10 + (x.score || 0) * 5), 0);
     const icon = (body, box = '0 0 64 64') => { const t = el('template'); t.innerHTML = `<svg viewBox="${box}" fill="currentColor" aria-hidden="true">${body}</svg>`; return t.content.firstChild; };
     // 圖示都是自己畫的
@@ -106,7 +113,7 @@
     const toggle = k => { prefs[k] = k === 'sfx' ? prefs.sfx === false : !prefs[k]; store.set('cleared.prefs', prefs); home(); };
     const logo = el('div', { className: 'logo' }, icon('<path d="M2 30L62 4 44 50 30 37z"/><path d="M30 37L62 4 22 33l1 19z" opacity=".55"/>'), el('div', null, el('b', null, 'CLEARED'), el('span', null, '放行・FLIGHT SIM')));
     const stripes = el('div', { className: 'stripes' }, ...Array.from({ length: Math.min(lv, 4) }, () => el('i')));
-    const bar = el('i'); bar.style.width = Math.round(st.have / st.need * 100) + '%';
+    const bar = el('i'); bar.style.width = Math.round(st.frac * 100) + '%';
     const rankBox = el('button', { className: 'rank' + (st.ready ? ' ready' : ''), onclick: showCareer }, stripes, el('div', { className: 'rinfo' },
       el('div', { className: 'cs' }, 'Bravo 801'),
       el('div', { className: 'rn' }, el('em', null, `${rank()}・${st.text}`), el('span', null, 'FP ', el('b', null, String(fp)))),
@@ -202,14 +209,24 @@
       el('div', { className: 'btnrow' }, btn('教練機自由練習', () => { $('end').style.display = 'none'; setup('FT1'); }), btn('關閉', () => { $('end').style.display = 'none'; }, 'go')));
   }
   function showCareer() {
-    const st = Career.status(career.lv, Object.keys(lessonLog).length, flightsDone());
+    const st = Career.status(career, Object.keys(lessonLog).length), H = career.hrs, hh = k => Career.hText(H[k]);
     const rows = Career.EXAMS.map((ex, i) => {
       const passed = i < career.lv, open = i === career.lv && st.ready;
+      const need = Object.entries(ex.need).map(([k, n]) => `${Career.HLAB[k]} ${n}${k === 'lessons' ? ' 堂' : ' 小時'}`).join('、');
       return el('button', { className: 'lcard' + (passed ? ' ok' : ''), disabled: !(passed || open), onclick: () => { $('end').style.display = 'none'; start(ex); } },
-        el('i', null, passed ? '✓' : String(i + 1)), el('div', null, el('b', null, `${ex.title} → ${Career.TITLES[i + 1]}`), el('span', null, `${ex.sub}・及格 ${ex.pass.score} 分`)),
-        el('em', null, passed ? '通過' : open ? '可應考' : i === career.lv ? `${st.have}/${st.need}` : '🔒'));
+        el('i', null, passed ? '✓' : String(i + 1)), el('div', null, el('b', null, `${ex.title} → ${Career.TITLES[i + 1]}`), el('span', null, `${ex.sub}・及格 ${ex.pass.score} 分`), el('span', null, `條件：${need}`)),
+        el('em', null, passed ? '通過' : open ? '可應考' : i === career.lv ? `${Math.round(st.frac * 100)}%` : '🔒'));
     });
-    modal('end', el('h1', null, '生涯'), el('p', { className: 'muted' }, `Bravo 801・${rank()}・成功飛行 ${flightsDone()} 趟。${st.text}`), ...rows,
+    const trows = Career.TYPE_EXAMS.map(ex => {
+      const has = career.types.includes(ex.typeGroup), open = career.lv >= 2;
+      return el('button', { className: 'lcard' + (has ? ' ok' : ''), disabled: has || !open, onclick: () => { $('end').style.display = 'none'; start(ex); } },
+        el('i', null, has ? '✓' : '✈'), el('div', null, el('b', null, ex.title), el('span', null, open ? ex.sub + `・及格 ${ex.pass.score} 分` : '要先有 CPL/IR 才能考機型檢定')), el('em', null, has ? '持有' : open ? '可應考' : '🔒'));
+    });
+    modal('end', el('h1', null, '生涯・執照'), el('p', { className: 'muted' }, `Bravo 801・${rank()}。${st.text}`),
+      el('p', { className: 'muted' }, `飛行時數 ${hh('total')} 小時（越野 ${hh('xc')}、夜航 ${hh('night')}、儀器天氣 ${hh('inst')}）。落地才計時，教學課、自由飛行、公司任務都算。`), ...rows,
+      el('h3', { style: 'margin:10px 0 4px;font-weight:500' }, '機型檢定（Type Rating）'),
+      el('p', { className: 'muted' }, '照現實規則：開哪一型飛機就要有那一型的檢定，同一家族共用（A320／A321、737 NG／MAX）。'), ...trows,
+      el('p', { className: 'muted' }, '航空公司模式：要有 CPL/IR、那一型的機型檢定、有效的體檢才能自己開公司的飛機；持 CPL 時每趟外聘一位機長，取得 ATPL 才能自己當機長。自由飛行與訓練不需要執照。'),
       el('p', { className: 'muted' }, '陳教官帶教學課；王考官主考。每個塔台和區管也都有固定的管制員，聽久了會認得聲音。'),
       el('div', { className: 'btnrow' }, btn('飛行紀錄', showLog), btn('關閉', () => { $('end').style.display = 'none'; }, 'go')));
   }
@@ -280,10 +297,21 @@
   });
   // ---- 航空公司：任務航班 ----
   let jobMode = false;                      // 目前的設定畫面是不是在準備公司任務（起訖與機型鎖定）
-  const airUI = AirlineUI.create({ el, btn, store, Flight, Hangar, home, flyJob: () => flyJob() });
+  // 執照：自己開公司的飛機要 CPL/IR＋那一型的機型檢定＋有效體檢（電腦機長不受影響）
+  const licence = type => { const S = airUI.state(); return Career.airlineAccess(career, type, S ? Airline.medOk(S) : true); };
+  const licInfo = () => {
+    const S = airUI.state(), H = career.hrs, medOk = S ? Airline.medOk(S) : true;
+    return {
+      title: Career.TITLES[career.lv], types: career.types.map(t => Career.GROUPS[t][0]), hours: Career.hText(H.total),
+      medOk, medDay: S ? Math.floor(S.medUntil) + 1 : 0, medDays: S ? Math.max(0, Math.floor(S.medUntil - S.day)) : 0, today: S ? Math.floor(S.day) + 1 : 0, medFee: Airline.MED_FEE,
+      renew: () => { const r = Airline.renewMedical(S); airUI.save(); return r; }, openCareer: () => { home(); showCareer(); }
+    };
+  };
+  const airUI = AirlineUI.create({ el, btn, store, Flight, Hangar, home, flyJob: () => flyJob(), licence, licInfo });
   function flyJob() {
     const S = airUI.state(), j = S && S.job; if (!j) return;
     const c = Airline.craftOf(S, j.craft); if (!c) return;
+    const L = licence(c.type); if (!L.ok) { airUI.say(L.why); return; }
     jobMode = true; Object.assign(opt, { type: 'jet', plane: c.type, dep: j.dep, arr: j.arr, livery: S.color, route: '', sidSel: '', starSel: '', routePair: '' });
     setup('jet');
   }
@@ -1203,19 +1231,33 @@
     const lines = [];
     if (crash) lines.push(crash);
     lines.push(`飛行時間 ${mins} 分鐘`);
+    // 飛行時數：要落地、沒墜毀才記進執照用的時數
+    if (!crash && lastTd && mins > 0) {
+      const xc = !!G.jet && !G.lesson && G.o.dep !== G.o.arr && !['approach', 'short'].includes(G.o.start);
+      Career.addFlight(career, { mins, xc, night: G.env.tod === 'night', inst: G.env.sky !== 'clear' });
+      store.set('cleared.career', career);
+      lines.push(`記入飛行時數：總計 ${Career.hText(career.hrs.total)} 小時`);
+    }
     if (G.lesson) lines.push(G.lesson.over ? `第 ${G.lesson.def.id} 課「${G.lesson.def.title}」完成。教官提醒了 ${G.lesson.warnings} 次。` : `第 ${G.lesson.def.id} 課還沒完成（${G.lesson.step + 1}/${G.lesson.total}）。`);
     G.landings.forEach((td, i) => lines.push(`第 ${i + 1} 次落地：${grade(td)} 分（下沉率 ${Math.abs(td.fpm)} fpm、空速 ${td.ias} 節、偏中線 ${td.offCentre} 公尺${td.tail ? '、機尾擦地' : ''}）`));
     if (G.exam) {
       const i = Career.EXAMS.indexOf(G.exam), ok = total !== null && total >= G.exam.pass.score && v.length <= G.exam.pass.viol;
-      if (ok && career.lv === i) { career.lv = i + 1; store.set('cleared.career', career); }
+      if (G.exam.typeGroup) {
+        if (ok && !career.types.includes(G.exam.typeGroup)) { career.types.push(G.exam.typeGroup); store.set('cleared.career', career); }
+        lines.push(ok ? `王考官：「通過。你現在持有 ${Career.GROUPS[G.exam.typeGroup][0]} 的機型檢定。」` : `王考官：「這次不算通過（及格要 ${G.exam.pass.score} 分、違規不超過 ${G.exam.pass.viol} 項）。」`);
+      } else {
+      // 這張執照的時數條件沒到，考過也不發證（從「生涯」進來本來就擋住了，這裡是保險）
+      const ready = i === career.lv && Career.status(career, Object.keys(lessonLog).length).ready;
+      if (ok && career.lv === i && ready) { career.lv = i + 1; store.set('cleared.career', career); }
       lines.push(ok ? `王考官：「通過。恭喜，從今天起你是${Career.TITLES[i + 1]}。」` : `王考官：「這次不算通過（及格要 ${G.exam.pass.score} 分、違規不超過 ${G.exam.pass.viol} 項）。回去練一練，隨時可以再考。」`);
+      }
     }
     let jobDone = false;
     if (G.o.job && airUI.state() && airUI.state().job) {
       // 公司任務：結算運費、油錢、機體磨耗；沒落地就離場算取消
       const S = airUI.state(), landed = !!lastTd || !!crash;
       if (landed) {
-        const lift = G.lifted || (G.load ? { pax: Math.round(G.load.boarded), cargo: Math.round(G.load.stowed) } : null), r = Airline.settle(S, { minutes: mins, burnedKg: G.burned || 0, score: total, fpm: lastTd ? lastTd.fpm : 0, violations: v.length, crash: !!crash, startMode: G.o.start, level: G.o.level, pax: Math.min(G.o.job.pax, lift ? lift.pax : G.o.job.pax), cargo: Math.min(G.o.job.cargo, lift ? lift.cargo : G.o.job.cargo) });
+        const lift = G.lifted || (G.load ? { pax: Math.round(G.load.boarded), cargo: Math.round(G.load.stowed) } : null), r = Airline.settle(S, { minutes: mins, burnedKg: G.burned || 0, score: total, fpm: lastTd ? lastTd.fpm : 0, violations: v.length, crash: !!crash, startMode: G.o.start, level: G.o.level, captain: !!licence(G.o.plane).captain, pax: Math.min(G.o.job.pax, lift ? lift.pax : G.o.job.pax), cargo: Math.min(G.o.job.cargo, lift ? lift.cargo : G.o.job.cargo) });
         lines.push('——— 公司結算 ———', ...r.lines, `這趟淨利 ${AirlineUI.money(r.net)}，公司現金 ${AirlineUI.money(S.cash)}`); jobDone = true;
       } else { Airline.cancel(S); lines.push('沒有落地，任務取消（沒有收入，飛機留在原機場）。'); }
       airUI.save(); jobMode = false;
