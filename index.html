@@ -113,10 +113,13 @@
   .fkeys { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; } .fkeys button { padding: 5px 0; }
 
   /* 右側格狀面板（地勤、系統、鏡頭） */
-  #pop.rfs { width: 244px; padding: 0 30px 8px 8px; }
-  #pop.rfs h3 { margin: 0 -30px 8px -8px; }
-  .ptabs { position: absolute; right: 2px; top: 34px; display: flex; flex-direction: column; gap: 3px; }
-  .ptabs button { width: 24px; height: 34px; min-height: 0; padding: 0; font-size: 12px; font-weight: 700; border-radius: 2px; }
+  /* 標題與分頁鈕固定不動，只有中間的內容捲動（以前整個面板一起捲，分頁鈕會跑掉、內容捲到看不見） */
+  #pop.rfs { width: 244px; padding: 0 30px 0 8px; overflow: hidden; min-height: min(264px, calc(100% - 52px - var(--sat) - var(--sab))); }
+  #pop.rfs[style*="block"] { display: flex !important; flex-direction: column; }
+  #pop.rfs h3 { margin: 0 -30px 8px -8px; flex: none; }
+  #pop.rfs .pscroll { flex: 1; min-height: 0; overflow: auto; padding-bottom: 8px; touch-action: pan-y; }
+  .ptabs { position: absolute; right: 2px; top: 34px; bottom: 4px; display: flex; flex-direction: column; gap: 3px; }
+  .ptabs button { width: 24px; flex: 1 1 0; height: auto; max-height: 34px; min-height: 0; padding: 0; font-size: 12px; font-weight: 700; border-radius: 2px; }
   .ptabs button.on { background: var(--cyan); border-color: var(--cyan2); }
   .pgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 4px; }
   .pgrid.two { grid-template-columns: 1fr 1fr; } .pgrid.four { grid-template-columns: repeat(3, 1fr); }

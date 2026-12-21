@@ -919,6 +919,7 @@
     }
     return { cls: '', key: key + extra, nodes: items };
   }
+  let popHead = '';
   function drawPop() {
     if (!G || !popKind) return;
     const out = popKind === 'comms' ? commsPanel() : popKind === 'fms' ? fms.build(G) : panels.build(popKind, G);
@@ -926,8 +927,14 @@
     const key = popKind + '|' + out.key;
     if (key === popKey) return;
     popKey = key;
-    const box = $('pop'), top = box.scrollTop;
-    box.className = 'h ' + out.cls; box.innerHTML = ''; box.append(...out.nodes); box.scrollTop = top;
+    const box = $('pop'), old = box.querySelector('.pscroll'), top = old ? old.scrollTop : box.scrollTop, same = popHead === popKind + '|' + String(out.key).slice(0, 3);
+    popHead = popKind + '|' + String(out.key).slice(0, 3);
+    box.className = 'h ' + out.cls; box.innerHTML = '';
+    if (/rfs/.test(out.cls)) {
+      // 標題和分頁鈕固定，其餘放進自己會捲動的區塊
+      const fixed = out.nodes.filter(n => n.tagName === 'H3' || (n.classList && n.classList.contains('ptabs'))), sc = el('div', { className: 'pscroll' }, ...out.nodes.filter(n => !fixed.includes(n)));
+      box.append(...fixed, sc); sc.scrollTop = same ? top : 0;
+    } else { box.append(...out.nodes); box.scrollTop = same ? top : 0; }
   }
 
   // ---- 航圖 ----
