@@ -29,12 +29,13 @@
     }
   ];
 
-  // 機型檢定：同一家族共用一張（A320 和 A321 同一張，737 NG 和 MAX 同一張）
-  const GROUP = { AT76: 'AT7', A20N: 'A320', A21N: 'A320', B38M: 'B737', B738: 'B737', A333: 'A330', A339: 'A330', A35K: 'A350', A359: 'A350', B78X: 'B787', B789: 'B787', B77W: 'B777', B748: 'B747', A388: 'A380' };
-  const GROUPS = {
-    AT7: ['ATR 72', 'AT76'], A320: ['A320 系列', 'A21N'], B737: ['737 系列', 'B738'], A330: ['A330 系列', 'A333'], A350: ['A350 系列', 'A35K'],
-    B787: ['787 系列', 'B789'], B777: ['777', 'B77W'], B747: ['747-8', 'B748'], A380: ['A380', 'A388']
-  };
+  // 機型檢定：每一種機型各有一張（現實裡同家族有差異訓練，遊戲裡一型一張，各自考）
+  const NAMES = { AT76: 'ATR 72-600', A20N: 'A320neo', A21N: 'A321neo', B38M: '737 MAX 8', B738: '737-800', A333: 'A330-300', A339: 'A330-900neo', A35K: 'A350-1000', A359: 'A350-900', B78X: '787-10', B789: '787-9', B77W: '777-300ER', B748: '747-8', A388: 'A380-800' };
+  const GROUP = {}; for (const id in NAMES) GROUP[id] = id;
+  const GROUPS = {}; for (const id in NAMES) GROUPS[id] = [NAMES[id], id];
+  // 舊版存檔裡的檢定是「家族」編號，轉成這一族所有機型（不讓已經考過的人白考）
+  const OLD_FAMILY = { AT7: ['AT76'], A320: ['A20N', 'A21N'], B737: ['B738', 'B38M'], A330: ['A333', 'A339'], A350: ['A35K', 'A359'], B787: ['B78X', 'B789'], B777: ['B77W'], B747: ['B748'], A380: ['A388'] };
+  const migrateTypes = list => [...new Set((list || []).flatMap(t => OLD_FAMILY[t] || [t]))];
   const TYPE_EXAMS = Object.entries(GROUPS).map(([id, [name, plane]]) => ({
     id: 't-' + id, typeGroup: id, title: `${name} 機型檢定`, sub: `${name}・高雄進場，有風`, need: { lv: 2 },
     opt: { ...base, type: 'jet', plane, dep: 'RCTP', arr: 'RCKH', start: 'approach', sky: 'cloud', wx: 'windy' }, pass: { score: 75, viol: 1 },
@@ -84,5 +85,5 @@
     if (medOk === false) return { ok: false, why: '你的 Class 1 體檢過期了，不能飛。到公司「總覽」頁續檢。' };
     return { ok: true, captain: c.lv < 3, why: c.lv < 3 ? `你持 CPL，在公司裡擔任副駕駛：每趟要外聘一位機長（機長薪水算在成本）。取得 ATPL 才能自己當機長。` : '' };
   }
-  g.Career = { TITLES, EXAMS, TYPE_EXAMS, GROUP, GROUPS, HLAB, controller, status, addFlight, airlineAccess, emptyHrs, hours, hText };
+  g.Career = { migrateTypes, TITLES, EXAMS, TYPE_EXAMS, GROUP, GROUPS, HLAB, controller, status, addFlight, airlineAccess, emptyHrs, hours, hText };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -74,7 +74,7 @@
     career.hrs = Career.emptyHrs();
     for (const x of logbook) if (!x.crash && x.mins) Career.addFlight(career, { mins: x.mins, xc: /→/.test(x.title) && x.title.split('→')[0] !== x.title.split('→')[1] });
   }
-  career.types = career.types || [];
+  career.types = Career.migrateTypes(career.types);
   store.set('cleared.career', career);
 
   // ---- 首頁 ----
@@ -225,7 +225,7 @@
     modal('end', el('h1', null, '生涯・執照'), el('p', { className: 'muted' }, `Bravo 801・${rank()}。${st.text}`),
       el('p', { className: 'muted' }, `飛行時數 ${hh('total')} 小時（越野 ${hh('xc')}、夜航 ${hh('night')}、儀器天氣 ${hh('inst')}）。落地才計時，教學課、自由飛行、公司任務都算。`), ...rows,
       el('h3', { style: 'margin:10px 0 4px;font-weight:500' }, '機型檢定（Type Rating）'),
-      el('p', { className: 'muted' }, '照現實規則：開哪一型飛機就要有那一型的檢定，同一家族共用（A320／A321、737 NG／MAX）。'), ...trows,
+      el('p', { className: 'muted' }, '照現實規則：開哪一型飛機就要有那一型的檢定，每種機型各考各的。'), ...trows,
       el('p', { className: 'muted' }, '航空公司模式：要有 CPL/IR、那一型的機型檢定、有效的體檢才能自己開公司的飛機；持 CPL 時每趟外聘一位機長，取得 ATPL 才能自己當機長。自由飛行與訓練不需要執照。'),
       el('p', { className: 'muted' }, '陳教官帶教學課；王考官主考。每個塔台和區管也都有固定的管制員，聽久了會認得聲音。'),
       el('div', { className: 'btnrow' }, btn('飛行紀錄', showLog), btn('關閉', () => { $('end').style.display = 'none'; }, 'go')));
