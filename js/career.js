@@ -1,6 +1,6 @@
 // 生涯：執照、飛行時數、機型檢定、固定角色
-// 執照規則照 ICAO Annex 1（台灣民航局同）：PPL 40 小時、CPL 200 小時、ATPL 1,500 小時，
-// 收費載客要 CPL、當機長要 ATPL；每種機型還要自己的機型檢定（Type Rating）；體檢（Class 1）每 12 個月一次。
+// 執照規則照 ICAO Annex 1（PPL 40 小時、CPL 200 小時、ATPL 1,500 小時），但時數門檻縮短成約 1/5（遊戲玩家不可能飛那麼久）；
+// 其餘規則照現實：收費載客要 CPL、當機長要 ATPL；每種機型還要自己的機型檢定（Type Rating）；體檢（Class 1）每 12 個月一次。
 (function (g) {
   const TITLES = ['學員（無執照）', 'PPL 私人駕駛', 'CPL/IR 商用駕駛', 'ATPL 航空運輸駕駛', 'ATPL・教師機長'];
   const base = { level: 'easy', events: 1, wx: 'random', tod: 'day', sky: 'clear', depRwy: '', arrRwy: '' };
@@ -8,22 +8,22 @@
   // 第 i 個考試通過後升到 TITLES[i + 1]。need 的時數單位是小時（用你飛過的紀錄算，教學課、自由飛行、公司任務都算）
   const EXAMS = [
     {
-      id: 'e1', title: '私人駕駛考試（PPL）', sub: '藍鵲 FT-1・松山起落航線一圈', need: { lessons: 5, total: 40 },
+      id: 'e1', title: '私人駕駛考試（PPL）', sub: '藍鵲 FT-1・松山起落航線一圈', need: { lessons: 5, total: 10 },
       opt: { ...base, type: 'FT1', mode: 'pattern', tstart: 'apron', events: 0, wx: 'calm' }, pass: { score: 70, viol: 1 },
       brief: '我是王考官。停機位出發，起飛繞一圈、落地、滑回來。塔台的話自己聽、自己覆誦，我只看不提醒。'
     },
     {
-      id: 'e2', title: '商用駕駛與儀器檢定（CPL/IR）', sub: 'A321neo・高雄進場，多雲有風', need: { total: 200, xc: 20, night: 5, inst: 10 },
+      id: 'e2', title: '商用駕駛與儀器檢定（CPL/IR）', sub: 'A321neo・高雄進場，多雲有風', need: { total: 40, xc: 6, night: 2, inst: 3 },
       opt: { ...base, type: 'jet', plane: 'A21N', dep: 'RCTP', arr: 'RCKH', start: 'approach', sky: 'cloud', wx: 'windy' }, pass: { score: 75, viol: 1 },
       brief: '今天考儀器進場。雲底不高，側風不小。跟著管制員做，落地要穩、要在中線上。'
     },
     {
-      id: 'e3', title: '航空運輸駕駛考核（ATPL）', sub: 'A321neo・桃園到那霸全程，冷艙啟動', need: { total: 1500, xc: 500, night: 100, inst: 75 },
+      id: 'e3', title: '航空運輸駕駛考核（ATPL）', sub: 'A321neo・桃園到那霸全程，冷艙啟動', need: { total: 300, xc: 100, night: 20, inst: 15 },
       opt: { ...base, type: 'jet', plane: 'A21N', dep: 'RCTP', arr: 'ROAH', start: 'gate', level: 'real', sky: 'random', events: 1 }, pass: { score: 80, viol: 1 },
       brief: '全程考核，從冷艙開始。檢查表、放行許可、後推、設定自動駕駛，全部你自己來。我坐右座。'
     },
     {
-      id: 'e4', title: '教師機長考核', sub: '777-300ER・成田夜間雨天進場', need: { total: 2000 },
+      id: 'e4', title: '教師機長考核', sub: '777-300ER・成田夜間雨天進場', need: { total: 500 },
       opt: { ...base, type: 'jet', plane: 'B77W', dep: 'RCTP', arr: 'RJAA', start: 'approach', tod: 'night', sky: 'rain', wx: 'windy', events: 2 }, pass: { score: 85, viol: 0 },
       brief: '最後一關。重機、夜間、下雨、側風。教別人之前，先讓我看你自己飛得多乾淨。'
     }
