@@ -313,7 +313,11 @@
         qCmd = qPath + 2.8 * (alphaT - alpha) * clamp(eff, 0.15, 1);
         if (V < 20) qCmd -= 0.25;
         pCmd = s.aileron * 1.0 * clamp(eff, 0.2, 1.2);
-        if (s.assist && Math.abs(s.aileron) < 0.05 && Math.abs(att.bank) < 30) pCmd -= rad(att.bank) * 0.6;
+        // 輔助：放開搖桿時，小坡度（4° 內）自己回到水平；坡度保持（跟真飛機一樣，不會自己改平）；超過 45° 才輕輕往回帶，避免螺旋俯衝
+        if (s.assist && Math.abs(s.aileron) < 0.05) {
+          const ab = Math.abs(att.bank);
+          if (ab < 4) pCmd -= rad(att.bank) * 0.6; else if (ab > 45) pCmd -= rad(att.bank - Math.sign(att.bank) * 45) * 0.6;
+        }
         if (alpha > stallA && Math.abs(beta) > rad(3)) pCmd += -Math.sign(beta) * 0.5;
       }
       const rPath = V > 8 ? dot(a, s.r) / V : 0;
