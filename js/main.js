@@ -1457,7 +1457,11 @@
         ax = ay = rud = 0;
       }
       if (k.has('w') || k.has('s')) { const d = (k.has('w') ? 0.6 : -0.6) * dt; setLever(clamp(leverOf(s) + d + (s.reverse && d > 0 && leverOf(s) > -0.1 ? 0.1 : !s.reverse && d < 0 && s.throttle <= 0 && s.onGround ? -0.09 : 0), -1, 1)); }
-      if (s.ap.on && !s.onGround && Math.hypot(ax, ay) > 0.45) { s.ap.on = false; s.gammaRef = Math.atan2(s.v.z, Math.hypot(s.v.x, s.v.y)); toast('自動駕駛解除，你來飛', 2); setAccel(1); }
+      // 自動駕駛：要「用力推住搖桿」一小段時間才解除（照現實，要有明確動作；手指碰到、輕點都不會）。也可以直接按 A/P 鈕關掉
+      const push = s.ap.on && !s.onGround ? Math.hypot(ax, ay) : 0;
+      G.apPush = push > 0.7 ? (G.apPush || 0) + dt : Math.max(0, (G.apPush || 0) - dt * 2);
+      if (push > 0.3 && G.apPush < 0.2 && !G.apHinted) { G.apHinted = true; toast('自動駕駛開著：推住搖桿約半秒可解除，或按 A/P 鈕', 3); }
+      if (G.apPush >= 0.6) { G.apPush = 0; s.ap.on = false; s.gammaRef = Math.atan2(s.v.z, Math.hypot(s.v.x, s.v.y)); toast('自動駕駛解除，你來飛', 2); setAccel(1); }
       // 有重要事情時回到原速
       if (G.accel > 1 && (s.onGround || atc.pending || (atc.nextInfo && atc.nextInfo()) || ['final', 'takeoff'].includes(atc.stage) || s.stall || (G.jet && !s.ap.on))) setAccel(1);
       for (let i = 0; i < G.accel && !G.over; i++) {
