@@ -548,6 +548,8 @@
           });
         }),
         push: then(() => {
+          const hold = opts.dispatchHold && opts.dispatchHold();
+          if (hold) { info(S.gnd, `${CS}, unable pushback, ${hold.en}`, `${CS}，現在不能後推：${hold.zh}`); return; }
           flags.pushAsked = true;
           const approve = () => {
             const r = Nav.departureRoute(dep.icao, atc.depStand.join, depRwy);

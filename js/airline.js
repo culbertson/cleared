@@ -178,7 +178,9 @@
     const hours = Math.max(0.1, r.minutes / 60);
     const fuelCost = Math.round((r.burnedKg || 0) * fuelPrice(j.dep, s.day)), fees = j.ferry ? 0 : landingFee(c.type, j.arr) + Math.round((r.pax ?? j.pax) * 4.5);
     const maint = Math.round(maintPerHour(c.type) * hours * (1 + (100 - c.cond) / 120));
-    const frac = j.pax + j.cargo ? clamp(((r.pax ?? j.pax) + 0.0001) / (j.pax || 1), 0, 1) : 1;
+    // 實際載了多少：按重量算跟訂單的比例，運費照比例付（沒上貨就沒有貨的錢）
+    const carriedPax = r.pax ?? j.pax, carriedCargo = r.cargo ?? j.cargo, ordered = j.pax * 95 + j.cargo;
+    const frac = ordered ? clamp((carriedPax * 95 + carriedCargo) / ordered, 0, 1) : 1;
     if (r.crash) {
       const pay = Math.round(value(c) * 0.6 / 1e3) * 1e3; s.cash += pay; s.rep = clamp(s.rep - 12, 0, 100); s.fleet.splice(s.fleet.indexOf(c), 1);
       for (const p of s.pilots) if (p.plane === c.id) p.plane = null; s.stats.crashes++;
@@ -187,13 +189,13 @@
     }
     let gross = 0, mult = 1;
     if (!j.ferry) {
-      const q = quote(s, c, j); gross = q.gross * (j.pax ? Math.max(0.4, frac) : 1);
+      const q = quote(s, c, j); gross = q.gross * frac;
       mult *= START_MULT[r.startMode || 'gate'] ?? 1; mult *= r.level === 'real' ? 1.1 : 0.92;
       if (r.score !== null && r.score !== undefined) mult *= r.score >= 90 ? 1.12 : r.score >= 75 ? 1.04 : r.score >= 55 ? 1 : 0.9;
       mult *= Math.max(0.7, 1 - (r.violations || 0) * 0.025);
       const late = s.day + hours / 24 > j.due; if (late) mult *= 0.75;
       gross = Math.round(gross * mult);
-      lines.push(`運費收入 $${gross.toLocaleString()}（${j.pax ? `旅客 ${r.pax ?? j.pax} 人` : ''}${j.cargo ? `${j.pax ? '、' : ''}貨 ${(j.cargo / 1000).toFixed(1)} 噸` : ''}${mult !== 1 ? `，係數 ×${mult.toFixed(2)}` : ''}${late ? '，逾期 −25%' : ''}）`);
+      lines.push(`運費收入 $${gross.toLocaleString()}（${j.pax ? `旅客 ${r.pax ?? j.pax} 人` : ''}${j.cargo ? `${j.pax ? '、' : ''}貨 ${(carriedCargo / 1000).toFixed(1)} 噸` : ''}${frac < 0.995 ? `，只載了訂單的 ${Math.round(frac * 100)}%` : ''}${mult !== 1 ? `，係數 ×${mult.toFixed(2)}` : ''}${late ? '，逾期 −25%' : ''}）`);
     } else lines.push('調機飛行，沒有運費。');
     const net = gross - fuelCost - fees - maint;
     lines.push(`燃油 −$${fuelCost.toLocaleString()}（燒了 ${Math.round(r.burnedKg || 0).toLocaleString()} kg）、起降與地勤 −$${fees.toLocaleString()}、維修攤提 −$${maint.toLocaleString()}`);
@@ -208,7 +210,7 @@
     if (!j.ferry) {
       let d = 0.35 + ((r.score ?? 70) - 70) / 55 - (r.violations || 0) * 0.5; s.rep = clamp(s.rep + d, 0, 100);
       lines.push(`聲望 ${d >= 0 ? '+' : ''}${d.toFixed(1)}（現在 ${s.rep.toFixed(1)}）`);
-      s.stats.flights++; s.stats.hours += hours; s.stats.pax += r.pax ?? j.pax; s.stats.cargo += j.cargo; s.stats.nm += j.nm;
+      s.stats.flights++; s.stats.hours += hours; s.stats.pax += r.pax ?? j.pax; s.stats.cargo += carriedCargo; s.stats.nm += j.nm;
     }
     if (c.cond < 50) lines.push('狀況低於 50%：要先修才能再接單。');
     const adv = advance(s, (hours + TURN_H) / 24 * TIME_MULT);

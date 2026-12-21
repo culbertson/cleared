@@ -325,6 +325,7 @@
           el('div', null, el('span', null, '旅客'), el('b', null, `${JB.pax} 人`)), el('div', null, el('span', null, '貨物'), el('b', null, `${(JB.cargo / 1000).toFixed(1)} 噸`)),
           el('div', null, el('span', null, '預估淨利'), el('b', null, AirlineUI.short(JB.pay.net))), el('div', null, el('span', null, '機體狀況'), el('b', null, `${Math.round(c ? c.cond : 100)}%`))));
         field('機型', el('div', { className: 'two' }, el('div', { className: 'muted' }, T.name + '（公司的飛機，起訖點已定）')));
+        if (!JB.ferry && opt.start === 'gate') field('裝載', el('div', { className: 'muted' }, '從登機門開始：旅客、貨物、油量要自己在地勤「裝載」頁調整，載少了運費按比例扣。'));
       } else
       field('機型與塗裝', el('div', { className: 'two' }, btn(T.name + '　▸ 更換', () => hangar.open())));
       const E = T.engine, power = E.kind === 'fan' ? `${Math.round(E.thrust / 1000)} kN（${Math.round(E.thrust / 4.4482 / 100) / 10}k 磅）` : `${Math.round(E.power / 745.7 / 5) * 5} 匹馬力`;
@@ -574,6 +575,7 @@
       atc = ATCIFR.create({
         ...common, ceil: T.prop ? 17000 : T.ceil, maxSpd: T.prop ? 200 : undefined, heavy: Aircraft.HEAVY.includes(o.plane), superJet: o.plane === 'A388', dep: o.dep, arr: o.arr, depStand: o.depStand, arrStand: o.arrStand, routeKey: routeKeyOf(o), depRwy: o.depRwy, arrRwy: o.arrRwy,
         enginesRunning: () => !real || (G.s.engine.eng1 && G.s.engine.eng2),
+        dispatchHold: () => (G && G.atc && G.s.onGround && G.atc.stage === 'cleared' ? Panels.dispatchHold(G) : null),
         stopShort: st => stopShort(st, o.plane),
         onPush: face => { G.pushFace = face; Flight.pushback(G.s, atc.depStand, face); G.s.engine.beacon = true; if (!real) G.startAt = G.t + 6; toast(real ? '後推中：到「系統」啟動 APU、ENG 2、ENG 1' : '後推中，引擎自動啟動', 5); },
         onPushed: () => { toast('後推完成。停機煞車已設定', 4); drawRadio(); },
@@ -1194,7 +1196,7 @@
       // 公司任務：結算運費、油錢、機體磨耗；沒落地就離場算取消
       const S = airUI.state(), landed = !!lastTd || !!crash;
       if (landed) {
-        const L = G.load, r = Airline.settle(S, { minutes: mins, burnedKg: G.burned || 0, score: total, fpm: lastTd ? lastTd.fpm : 0, violations: v.length, crash: !!crash, startMode: G.o.start, level: G.o.level, pax: L ? Math.min(G.o.job.pax, L.pax) : G.o.job.pax });
+        const lift = G.lifted || (G.load ? { pax: Math.round(G.load.boarded), cargo: Math.round(G.load.stowed) } : null), r = Airline.settle(S, { minutes: mins, burnedKg: G.burned || 0, score: total, fpm: lastTd ? lastTd.fpm : 0, violations: v.length, crash: !!crash, startMode: G.o.start, level: G.o.level, pax: Math.min(G.o.job.pax, lift ? lift.pax : G.o.job.pax), cargo: Math.min(G.o.job.cargo, lift ? lift.cargo : G.o.job.cargo) });
         lines.push('——— 公司結算 ———', ...r.lines, `這趟淨利 ${AirlineUI.money(r.net)}，公司現金 ${AirlineUI.money(S.cash)}`); jobDone = true;
       } else { Airline.cancel(S); lines.push('沒有落地，任務取消（沒有收入，飛機留在原機場）。'); }
       airUI.save(); jobMode = false;
@@ -1239,7 +1241,10 @@
     }
     if (!G.quiet) atc.update(dt, r, !!(window.speechSynthesis && speechSynthesis.speaking) && G.accel === 1);
     G.t += dt;
-    if (G.o.job) { if (G.lastFuel !== undefined && s.fuel < G.lastFuel) G.burned = (G.burned || 0) + G.lastFuel - s.fuel; G.lastFuel = s.fuel; }
+    if (G.o.job) {
+      if (G.lastFuel !== undefined && s.fuel < G.lastFuel) G.burned = (G.burned || 0) + G.lastFuel - s.fuel; G.lastFuel = s.fuel;
+      if (!s.onGround && !G.lifted && G.load) G.lifted = { pax: Math.round(G.load.boarded), cargo: Math.round(G.load.stowed) };   // 離地那一刻機上真正載了多少
+    }
     if (s.touchdown && s.touchdown.t > G.lastTd) {
       G.lastTd = s.touchdown.t;
       if (atc.stage === 'lineup' || (atc.stage === 'takeoff' && !atc.cleared)) return r;

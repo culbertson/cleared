@@ -10,10 +10,23 @@
   function initLoad(G) {
     const s = G.s, id = s.type.id;
     if (!G.jet) return;
-    const jb = G.o.job, pax = jb ? jb.pax : Math.round(PAXMAX[id] * 0.8), cargo = jb ? jb.cargo : Math.round(HOLD[id] * 0.4 / 100) * 100;
-    const atGate = G.o.start === 'gate';
-    G.load = { pax, cargo, meals: pax + 8, boarded: atGate ? 0 : pax, stowed: atGate ? 0 : cargo, fuelTarget: Math.round(s.fuel), zfw: s.type.zfw, base: pax * 95 + cargo };
+    const jb = G.o.job, atGate = G.o.start === 'gate';
+    // 機型表裡的重量是含 80% 客、40% 貨的預設酬載；從登機門開始時什麼都沒裝，由玩家自己裝
+    const defPax = Math.round(PAXMAX[id] * 0.8), defCargo = Math.round(HOLD[id] * 0.4 / 100) * 100;
+    const pax = atGate ? 0 : jb ? jb.pax : defPax, cargo = atGate ? 0 : jb ? jb.cargo : defCargo;
+    if (atGate) s.fuel = 0;
+    G.load = { pax, cargo, meals: atGate ? 0 : pax + 8, boarded: pax, stowed: cargo, fuelTarget: Math.round(s.fuel), zfw: s.type.zfw, base: defPax * 95 + defCargo, job: jb || null };
     weighLoad(G);
+  }
+  // 簽派／地勤：沒加夠油、人貨還沒上完就不放行後推（回傳 null 代表可以）
+  function dispatchHold(G) {
+    const L = G.load, s = G.s;
+    if (!G.jet || !L || !G.atc.nav) return null;
+    const T = s.type, nm = Nav.planLength(G.atc.nav.plan) / Nav.NM, need = Math.round((nm * T.burnNm + T.reserve * 0.5) / 100) * 100, t = v => (v / 1000).toFixed(1);
+    if (s.fuel < need - 50) return { en: `fuel on board ${t(s.fuel)} tonnes is below the minimum for this flight, ${t(need)} required.`, zh: `油量不足：機上 ${t(s.fuel)} t，這趟至少要 ${t(need)} t（到地勤「裝載」加油）。` };
+    if (s.fuel < L.fuelTarget - 50) return { en: 'fueling is not complete.', zh: '加油還沒完成。' };
+    if (L.boarded < L.pax - 0.5 || L.stowed < L.cargo - 50) return { en: 'boarding and loading are not complete.', zh: '旅客或貨物還沒上完。' };
+    return null;
   }
   function weighLoad(G) {
     const L = G.load;
@@ -141,14 +154,25 @@
         const L = G.load;
         if (!G.jet || !L) nodes.push(note('教練機沒有裝載作業。'), stat('燃油', `${Math.round(s.fuel)} L`), grid(tile('加滿油', false, () => { if (!still) return toast('停穩才能加油', 2); s.fuel = 150; })));
         else {
-          const nm = ctx.planNm(), hrs = nm / (s.type.prop ? 270 : 450) + 0.25, max = s.type.fuelFull, paxMax = PAXMAX[s.type.id], hold = HOLD[s.type.id];
+          const T = s.type, nm = ctx.planNm(), spd = T.prop ? 270 : 450, burnH = T.burnNm * spd, max = T.fuelFull, paxMax = PAXMAX[T.id], hold = HOLD[T.id];
+          const F = Math.max(s.fuel, L.fuelTarget), usable = Math.max(0, F - T.reserve);   // 要加的油（目標）扣掉備用油，才是真正能拿來飛的
+          const needH = nm / spd + 0.25, endH = usable > 0 ? usable / burnH + 0.25 : 0, rangeNm = usable / T.burnNm;
+          const hm = h => `${Math.floor(h)}:${String(Math.round(h % 1 * 60)).padStart(2, '0')}`, tt = v => (v / 1000).toFixed(1);
+          const tow = Math.round(L.zfw + L.pax * 95 + L.cargo - L.base + F), short = endH < needH - 0.02;
           key += [want.pax, want.cargo, want.cat, want.fuel, Math.round(L.boarded), L.pax, Math.round(L.stowed / 100), L.cargo, L.meals, Math.round(s.fuel / 100), L.fuelTarget].join();
-          nodes.push(stat('預估飛行時間', `${Math.floor(hrs)}:${String(Math.round(hrs % 1 * 60)).padStart(2, '0')}`), stat('起飛總重', `${Math.round(L.zfw + L.boarded * 95 + L.stowed - L.base + s.fuel).toLocaleString()} kg`));
-          nodes.push(el('div', { className: 'pload' }, call('pax', want.pax ? '客艙門\n開' : '客艙門\n關'), stepper(`旅客 ${Math.round(L.boarded)}/`, L.pax, d => { L.pax = clamp(L.pax + d, 0, paxMax); L.boarded = Math.min(L.boarded, L.pax); })));
-          nodes.push(el('div', { className: 'pload' }, call('cargo', want.cargo ? '貨艙門\n開' : '貨艙門\n關'), stepper(`貨物 ${Math.round(L.stowed / 100) / 10}/`, `${(L.cargo / 1000).toFixed(1)} t`, d => { L.cargo = clamp(L.cargo + d * 100, 0, hold); L.stowed = Math.min(L.stowed, L.cargo); })));
-          nodes.push(el('div', { className: 'pload' }, call('cat', want.cat ? '餐車\n服務中' : '餐車'), stepper('餐點', L.meals, d => { L.meals = clamp(L.meals + d, 0, paxMax + 30); })));
-          nodes.push(el('div', { className: 'pload' }, call('fuel', want.fuel ? '油車\n已接上' : '油車'), stepper(`油 ${(s.fuel / 1000).toFixed(1)}/`, `${(L.fuelTarget / 1000).toFixed(1)} t`, d => { L.fuelTarget = clamp(Math.round(L.fuelTarget / 100) * 100 + d * 100, 0, max); if (L.fuelTarget < s.fuel && still && want.fuel) s.fuel = L.fuelTarget; })));
-          nodes.push(note(`車到位、門打開後才會開始上下客貨與加油。建議油量 ${(ctx.blockFuel() / 1000).toFixed(1)} t。`));
+          const warn = n => { n.lastChild.style.color = '#f87171'; return n; };
+          nodes.push(stat('航程所需時間', `${hm(needH)}（${Math.round(nm)} nm）`));
+          const endNode = stat('這些油能飛（扣備用油）', `${hm(endH)}（${Math.round(rangeNm)} nm）`);
+          nodes.push(short ? warn(endNode) : endNode);
+          const towNode = stat('起飛總重／最大', `${tow.toLocaleString()}／${T.mtow.toLocaleString()} kg`);
+          nodes.push(tow > T.mtow ? warn(towNode) : towNode);
+          if (L.job) nodes.push(el('div', { className: 'pload' }, note(`公司任務：旅客 ${L.job.pax}、貨物 ${(L.job.cargo / 1000).toFixed(1)} t；載得少，運費按比例扣。`), tile('照任務\n裝載', false, () => { L.pax = Math.min(paxMax, L.job.pax); L.cargo = Math.min(hold, L.job.cargo); L.meals = L.pax + 8; })));
+          nodes.push(el('div', { className: 'pload' }, call('pax', want.pax ? '客艙門\n開' : '客艙門\n關'), stepper(`旅客 ${Math.round(L.boarded)} 登機・最大 ${paxMax}`, L.pax, d => { L.pax = clamp(L.pax + d, 0, paxMax); L.boarded = Math.min(L.boarded, L.pax); })));
+          nodes.push(el('div', { className: 'pload' }, call('cargo', want.cargo ? '貨艙門\n開' : '貨艙門\n關'), stepper(`貨物 ${tt(L.stowed)} t 裝上・最大 ${tt(hold)} t`, `${tt(L.cargo)} t`, d => { L.cargo = clamp(L.cargo + d * 100, 0, hold); L.stowed = Math.min(L.stowed, L.cargo); })));
+          nodes.push(el('div', { className: 'pload' }, call('cat', want.cat ? '餐車\n服務中' : '餐車'), stepper(`餐點・最大 ${paxMax + 30}`, L.meals, d => { L.meals = clamp(L.meals + d, 0, paxMax + 30); })));
+          nodes.push(el('div', { className: 'pload' }, call('fuel', want.fuel ? '油車\n已接上' : '油車'), stepper(`油 ${tt(s.fuel)} t 已加・最大 ${tt(max)} t`, `${tt(L.fuelTarget)} t`, d => { L.fuelTarget = clamp(Math.round(L.fuelTarget / 100) * 100 + d * 100, 0, max); if (L.fuelTarget < s.fuel && still && want.fuel) s.fuel = L.fuelTarget; })));
+          nodes.push(grid(tile('油量\n照建議', false, () => { L.fuelTarget = clamp(ctx.blockFuel(), 0, max); })));
+          nodes.push(note(`車到位、門打開後才會開始上下客貨與加油。建議油量 ${tt(ctx.blockFuel())} t（航程＋備用油 ${tt(T.reserve)} t）。上完人貨、加完油，地面管制才會放行後推。`));
         }
       } else if (T === 'F') {
         key += [Math.round(s.mass / 500), G.load && G.load.pax, G.load && G.load.cargo, atc.depRwy, s.flaps].join();
@@ -364,5 +388,5 @@
     };
   }
 
-  g.Panels = { create, initLoad, loading, weighLoad, lightsNow, PAXMAX, VIEWS };
+  g.Panels = { create, initLoad, dispatchHold, loading, weighLoad, lightsNow, PAXMAX, VIEWS };
 })(window);

@@ -437,7 +437,7 @@
       let instant = false;
       if (!update.started) {
         update.started = true;
-        if (ops.gateStart && waiting && Nav.dist(s, ops.depStand) < 60) { want.gpu = want.pax = want.cargo = want.cat = want.fuel = true; instant = true; }
+        if (ops.gateStart && waiting && Nav.dist(s, ops.depStand) < 60) { want.gpu = true; instant = true; }   // 只有地面電源先接著；客貨、餐點、油車由玩家在「裝載」自己叫
       }
       // 後推或飛走時全部撤收
       if (ops.stage === 'pushing' || !s.onGround) for (const k of KEYS) if (k !== 'follow') want[k] = false;
