@@ -18,7 +18,7 @@
   }
   * { box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #14191f; color: #fff; font: 13px/1.35 var(--font); touch-action: none; }
-  html { color-scheme: dark; }
+  html { color-scheme: dark; -webkit-text-size-adjust: none; text-size-adjust: none; }   /* iPhone 會把長段文字自動放大（通話字幕變超大），關掉 */
   /* 瀏覽器不自己捲動、縮放（改由 js/touch.js），輸入框字級 16px 以免 iPhone 點了就放大整頁 */
   html, body { overscroll-behavior: none; }
   *, *::before, *::after { touch-action: none !important; }
@@ -69,6 +69,7 @@
   #radio { top: calc(5px + var(--sat)); left: calc(120px + var(--sal)); right: calc(86px + var(--sar)); pointer-events: none; font-size: 11.5px; text-shadow: 0 1px 2px #000; }
   #radio div { background: rgba(16, 20, 26, .46); border-radius: 2px; padding: 2px 8px; margin: 0 auto 2px; max-width: 520px; text-align: center; }
   #radio div.ai { opacity: .66; }
+  #radio div { pointer-events: auto; }
   #radio b { color: #6fd2ff; font-weight: 500; } #radio div.me b { color: var(--green); } #radio i { display: block; font-style: normal; color: #cbd5e0; }
   #acts { left: 50%; transform: translateX(-50%); bottom: calc(84px + var(--sab)); display: flex; gap: 6px; white-space: nowrap; }
   #acts button { font-weight: 500; font-size: 12px; background: rgba(30, 36, 44, .84); border-color: rgba(255, 255, 255, .34); border-radius: 2px; }

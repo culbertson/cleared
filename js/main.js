@@ -1143,9 +1143,10 @@
     const n = ATC.NAME[who] || who;
     return /Tower|Approach|Control|Ground|Radar|Departure|Delivery|Apron|Ramp|塔台|地面|近場/.test(n) ? `${n}（${Career.controller(n)}）` : n;
   }
+  $('radio').addEventListener('click', () => { if (G) G.radioAt = -1e9; });
   function drawRadio() {
     if (!G) return;
-    const box = $('radio'); box.innerHTML = '';
+    const box = $('radio'); box.innerHTML = ''; G.radioAt = G.t;
     for (const m of G.atc.log.slice(G.lesson ? -1 : -2)) {
       const d = el('div', { className: m.mine ? 'me' : m.ai ? 'ai' : '' }, el('b', null, stationName(m.who) + '：'), m.en);
       if (prefs.zh && m.zh) d.append(el('i', null, m.zh));
@@ -1500,7 +1501,8 @@
     $('game').classList.toggle('cockpit', G.view === 'cockpit');
 
     if (!$('game').classList.contains('clean')) Overlay.draw(hud, W, H, { G, r, world, target, dt });
-    $('radio').style.visibility = G.ui.comms ? '' : 'hidden';
+    // 通話字幕：停留 14 秒自動收起，也可以點一下字幕收掉；有新通話又會跳出來
+    $('radio').style.visibility = G.ui.comms && !(G.radioAt !== undefined && G.t - G.radioAt > 14) ? '' : 'hidden';
 
     // 小地圖
     const ground = r.onGround;
