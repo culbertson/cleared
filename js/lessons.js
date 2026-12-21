@@ -64,12 +64,13 @@
       steps: [
         { say: '最後一課換 A321。自動駕駛和自動油門開著。注意聽管制員，聽到指令按黃色按鈕覆誦，直到他給你 ILS 進場許可。', done: c => !!c.s.ap.app },
         { say: '拿到許可了。現在減速：按 FLAPS 放襟翼 1。', done: c => flapIdx(c.s) >= 1 },
-        { say: '繼續，速度低於 200 放襟翼 2，然後按 GEAR 放起落架。', done: c => flapIdx(c.s) >= 2 && c.s.gear },
-        { say: '放襟翼 3，再放 FULL。按 SPOILERS 選 A，把擾流板預位（顯示 ARM）。', done: c => flapIdx(c.s) >= 4 },
+        { say: '繼續，速度低於 200 放襟翼 2。起落架先不要放：現在還在 3,000 呎，放太早只會多阻力、多耗油。', done: c => flapIdx(c.s) >= 2 },
+        { say: '順著下滑道下降。高度降到約 2,000 呎（離跑道約 6 海里）時，按 GEAR 放起落架，再放襟翼 3。', done: c => c.s.gear && flapIdx(c.s) >= 3 },
+        { say: '再放襟翼 FULL。按 SPOILERS 選 A，把擾流板預位（顯示 ARM）。', done: c => flapIdx(c.s) >= 4 },
         { say: '1,000 呎以下要穩定：速度、下滑道、跑道中心都對。可以讓自動駕駛落地，也可以推搖桿解除、自己接手。', done: c => c.r.onGround },
         { say: '著地！油門收到底，踩煞車，減到 30 節以下。', done: c => c.r.onGround && c.r.gs < 30 }
       ],
-      warn: c => !c.r.onGround && c.r.aglFt < 700 && !c.s.gear ? '起落架還沒放！' : null,
+      warn: c => !c.r.onGround && c.r.aglFt < 1000 && !c.s.gear ? '起落架還沒放！' : !c.r.onGround && c.s.gear && c.r.aglFt > 2600 ? '起落架放太早了。真實的進場大約在 2,000 呎、離跑道 6 海里才放，太早會多阻力和耗油。' : null,
       bye: '你已經會飛 ILS 了。五堂課到這裡，接下來就是累積時數。'
     }
   ];

@@ -1203,7 +1203,7 @@
       if (!app && s.flaps > 0 && r.ias > s.type.flapMin[0] - 15) return '速度夠了，收襟翼';
       if (!app && r.aglFt > 800 && !s.ap.on) return '按 A/P 讓自動駕駛接手（或自己飛）';
       if (app) {
-        if (d < 9 && !s.gear) return '放下起落架';
+        if (d < (s.type.prop ? 5 : 7) && !s.gear) return '放下起落架';
         const fm = s.type.flapMax, fn = s.type.flapNames, L = fn.length - 1;
         if (s.type.prop) { if (d < 8 && s.flaps < L && r.ias < fm[L] - 3) return '放襟翼 ' + fn[L]; if (d < 14 && s.flaps < 1 && r.ias < fm[1] - 3) return '放襟翼 ' + fn[1]; } else
         if (d < 7 && s.flaps < 3 && r.ias < fm[3] + 5) return `放襟翼 ${fn[3]}，再到 ${fn[4]}`;
