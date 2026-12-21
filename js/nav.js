@@ -499,7 +499,7 @@
   };
   // [..航點, 到場程序]
   const TWIN = {
-    RCTP: [['SALMI', 'BAKER'], ['BULAN', 'DRAKE'], ['SEDKU', 'GRACE'], ['ENVAR', 'TONGA'], ['OLDID', 'EXTRA', 'TONGA'], ['SULEM', 'BERBA', 'BAKER'], ['KASKA', 'BERBA', 'BAKER'], ['POTIB', 'TNN'], ['KAPLI', 'ANDRE', 'TNN']],
+    RCTP: [['SALMI', 'BAKER'], ['BULAN', 'DRAKE'], ['SEDKU', 'GRACE'], ['ENVAR', 'TONGA'], ['OLDID', 'EXTRA', 'TONGA'], ['SULEM', 'BERBA', 'BAKER'], ['KASKA', 'BERBA', 'BAKER'], ['POTIB', 'SIGANG'], ['KAPLI', 'ANDRE', 'SIGANG']],
     RCKH: [['SULEM', 'BERBA', 'APU', 'PIDGY', 'LUGIA'], ['KASKA', 'BERBA', 'APU', 'PIDGY', 'LUGIA'], ['SALMI', 'APU', 'PIDGY', 'LUGIA'], ['BULAN', 'PIDGY', 'LUGIA'], ['SEDKU', 'APU', 'PIDGY', 'LUGIA'], ['IGURU', 'PICHU', 'HCN'], ['POTIB'], ['ENVAR', 'DADON', 'PORCH'], ['OLDID', 'CYRUS', 'PORCH']]
   };
   const airwayCache = {};
@@ -548,8 +548,13 @@
     else if (dep === 'ROAH' && toNorth) out.push(R('north', '北線 R583', null, ['KAORU', 'BORDO', 'KIKIT', 'ANGUS', 'PABSO', 'LEKOS'], 'DRAKE'), R('south', '南線 R595', null, ['HIRAR', 'SEDKU', 'PARTO'], 'GRACE'));
     else if (north && arr === 'ROIG') out.push(R('south', 'R595', 'KUDOS', ['GRACE', 'PARTO', 'BRENT', 'SEDKU'], null));
     else if (dep === 'ROIG' && toNorth) out.push(R('south', 'R595', null, ['SEDKU', 'BRENT', 'PARTO'], 'GRACE'));
-    else if (north && b.group === 'jp') out.push(R('molka', 'MOLKA 出境', 'MOLKA', ['MOLKA', ...(JP[arr] || [])], null));
-    else if (a.group === 'jp' && toNorth) out.push(R('a1', 'A1 進台北', null, [...(JP[dep] || []).slice().reverse(), 'AIPOM', 'OSTAR', 'AISAR'], 'DRAKE'));
+    else if (north && b.group === 'jp') out.push(R('molka', 'MOLKA 出境', 'MOLKA', ['MOLKA', ...(JP[arr] || [])], null),
+      R('r583', '北線 R583（ROBIN）', 'ROBIN', ['LEKOS', 'PABSO', 'ANGUS', 'KIKIT', 'BORDO', ...(JP[arr] || [])], null),
+      R('r595', '南線 R595（KUDOS）', 'KUDOS', ['GRACE', 'PARTO', 'SEDKU', ...(JP[arr] || [])], null));
+    else if (a.group === 'jp' && toNorth) { const rev = (JP[dep] || []).slice().reverse();
+      out.push(R('a1', 'A1 進台北', null, [...rev, 'AIPOM', 'OSTAR', 'AISAR'], 'DRAKE'),
+        R('r583', '北線 R583（DRAKE）', null, [...rev, 'BORDO', 'KIKIT', 'ANGUS', 'PABSO', 'LEKOS'], 'DRAKE'),
+        R('r595', '南線 R595（GRACE）', null, [...rev, 'SEDKU', 'PARTO'], 'GRACE')); }
     else if (north && b.group === 'hk') out.push(R('hk', 'CHALI · A1', 'CHALI', ['MOLIT', 'SWORD', 'KADLO', 'ELATO'], null));
     else if (a.group === 'hk' && toNorth) out.push(R('hk', 'M750 · TONGA', null, ['ENVAR', 'EXTRA', 'RENOT'], 'TONGA'));
     else if (north && b.group === 'kr') out.push(R('kr', '北向 SALMI', sidFor(null), ['PIANO', 'SALMI', 'CJU'], null));
@@ -564,8 +569,26 @@
   }
 
   // 完整飛行計畫：起飛跑道 → SID → 航路 → STAR → 進場 → 落地跑道
-  // 依代號取航路。'custom:底稿:航點,航點' 是玩家自己改的航路（離場、到場程序沿用底稿）
+  // 代號後面可以接 |sid=程序|star=程序，表示玩家自己挑了離場或到場程序，蓋過航路預設的
   function route(dep, arr, key) {
+    key = String(key);
+    const bar = key.indexOf('|');
+    if (bar < 0) return route0(dep, arr, key);
+    const pick = {};
+    for (const part of key.slice(bar + 1).split('|')) { const [k, v] = part.split('='); if (v) pick[k] = v; }
+    const r = route0(dep, arr, key.slice(0, bar));
+    return { ...r, id: key, sid: pick.sid || r.sid, star: pick.star || r.star };
+  }
+  // 某機場在某跑道（不指定就是所有跑道）可選的離場或到場程序：[[代號, 名稱]]
+  function procOptions(icao, kind, rwy) {
+    const set = (kind === 'SID' ? AERO.SID : AERO.STAR)[icao];
+    if (!set) return [];
+    const out = new Map();
+    for (const [rw, list] of Object.entries(set)) if (!rwy || rw === rwy) for (const [k, p] of Object.entries(list)) if (!out.has(k)) out.set(k, rwy ? p.name : k);
+    return [...out].sort((x, y) => x[0] < y[0] ? -1 : 1);
+  }
+  // 依代號取航路。'custom:底稿:航點,航點' 是玩家自己改的航路（離場、到場程序沿用底稿）
+  function route0(dep, arr, key) {
     const list = routes(dep, arr);
     if (!String(key).startsWith('custom:')) return list.find(r => r.id === key) || list[0];
     const [, base, names = ''] = key.split(':'), b = list.find(r => r.id === base) || list[0];
@@ -666,7 +689,7 @@
   const st = stand('RCSS', trainerStand());
   const Airport = { RWY_HDG: s10.hdg, HALF, WIDTH: s10.width, pos, rc, heightAt, MOUNTAINS, POINTS, RESTRICTED, RIVER, rwy, APRON: { e: st.e, n: st.n }, apronHdg: (st.hdg + 180) % 360, mid };
 
-  const Nav = { xy, ll, fix, missedPlan, missedText, vectoring, NM, local: P, dist, brg, off, airports, runway, rwc, onAnyRunway, nearestAirport, activeRunways, stands, stand, departureRoute, exitRoute, offRoute, phon, via, trainerStand, heightAt, MOUNTAINS, LAND, FIXES, AIRWAYS, AERO, ACC, routes, route, flightPlan, planLength, divertPlan };
+  const Nav = { procOptions, xy, ll, fix, missedPlan, missedText, vectoring, NM, local: P, dist, brg, off, airports, runway, rwc, onAnyRunway, nearestAirport, activeRunways, stands, stand, departureRoute, exitRoute, offRoute, phon, via, trainerStand, heightAt, MOUNTAINS, LAND, FIXES, AIRWAYS, AERO, ACC, routes, route, flightPlan, planLength, divertPlan };
   Nav.frame = F;
   return { Nav, Airport };
   }

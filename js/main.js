@@ -62,7 +62,7 @@
   // ---- 偏好與紀錄 ----
   const prefs = store.get('cleared.prefs', { zh: true, voice: true });
   const opt = Object.assign({
-    type: 'jet', plane: 'A21N', dep: 'RCTP', arr: 'ROAH', route: '', depStand: 'A5', arrStand: '33', depRwy: '', arrRwy: '',
+    type: 'jet', plane: 'A21N', dep: 'RCTP', arr: 'ROAH', route: '', sidSel: '', starSel: '', depStand: 'A5', arrStand: '33', depRwy: '', arrRwy: '',
     start: 'gate', mode: 'pattern', tstart: 'apron', tstand: '', level: 'easy', events: 1, wx: typeof location !== 'undefined' && /github\.io$/.test(location.hostname) ? 'live' : 'random', tod: 'day', sky: 'clear', season: 'auto'
   }, store.get('cleared.opts2', {}));
   const logbook = store.get('cleared.log', []);
@@ -255,14 +255,20 @@
     // 換了起訖點就回到推薦航路（清單第一條）
     { const rts = Nav.routes(opt.dep, opt.arr), pair = opt.dep + '-' + opt.arr;
       if (opt.routePair !== pair || (!String(opt.route).startsWith('custom:') && !rts.some(r => r.id === opt.route))) opt.route = rts[0].id;
+      if (opt.routePair !== pair) { opt.sidSel = ''; opt.starSel = ''; }
       opt.routePair = pair; }
+    // 選的離場、到場程序要是這個機場有的，否則回到自動
+    if (!Nav.procOptions(opt.dep, 'SID').some(p => p[0] === opt.sidSel)) opt.sidSel = '';
+    if (!Nav.procOptions(opt.arr, 'STAR').some(p => p[0] === opt.starSel)) opt.starSel = '';
     opt.depStand = validStand(opt.dep, opt.depStand); opt.arrStand = validStand(opt.arr, opt.arrStand);
     for (const k of ['dep', 'arr']) if (!Nav.airports[opt[k]].ends.some(r => r.id === opt[k + 'Rwy'])) opt[k + 'Rwy'] = '';
   }
   const planFor = () => {
     const rw = k => opt[k + 'Rwy'] || Nav.airports[opt[k]].ends[0].id;
-    return Nav.flightPlan(opt.dep, rw('dep'), opt.arr, rw('arr'), opt.route, 35000);
+    return Nav.flightPlan(opt.dep, rw('dep'), opt.arr, rw('arr'), routeKeyOf(opt), 35000);
   };
+  // 航路代號 + 玩家另外挑的離場、到場程序
+  const routeKeyOf = o => o.route + (o.sidSel ? '|sid=' + o.sidSel : '') + (o.starSel ? '|star=' + o.starSel : '');
   const hangar = Hangar.create({
     el, btn, store, opt: () => opt,
     set: (k, v) => { opt[k] = v; store.set('cleared.opts2', opt); },
@@ -313,6 +319,10 @@
         seg('route', [...rts.map((r, i) => [r.id, (i ? '' : '★推薦 ') + r.zh]), ...(custom ? [[cur.id, '自訂']] : [])]),
         el('small', null, cur.via.length ? cur.via.join(' → ') : '起降程序之間直飛'),
         btn(editing ? '✓ 改好了' : '✎ 自己改航點', () => { editing = !editing; tab = 'route'; delete views.route; buildSetup(); })));
+      // 離場與到場程序：預設依航路自動選，也可以自己挑（依選的跑道列出）
+      { const proc = (icao, kind, rwy, key) => { const list = Nav.procOptions(icao, kind, rwy || undefined); const s = el('select', { onchange: () => set(key, s.value) }, ...[['', '自動（依航路）'], ...list].map(([v, t]) => el('option', { value: v }, t))); s.value = list.some(p => p[0] === opt[key]) ? opt[key] : ''; return s; };
+        field('離場程序 SID　／　到場程序 STAR', el('div', { className: 'routebox' }, el('div', { className: 'two' }, proc(opt.dep, 'SID', opt.depRwy, 'sidSel'), proc(opt.arr, 'STAR', opt.arrRwy, 'starSel')),
+          el('small', null, (() => { if (!opt.sidSel && !opt.starSel) return ''; const len = p => p.reduce((t, q, i) => i ? t + Nav.dist(p[i - 1], q) : 0, 0) / Nav.NM; const keep = [opt.sidSel, opt.starSel]; const mine = len(planFor()); opt.sidSel = opt.starSel = ''; const auto = len(planFor()); [opt.sidSel, opt.starSel] = keep; const d = Math.round(mine - auto); return d > 15 ? `你挑的程序比自動多飛約 ${d} 浬。` : d < -15 ? `你挑的程序比自動少飛約 ${-d} 浬。` : ''; })() + `${Nav.procOptions(opt.dep, 'SID').length} 個離場、${Nav.procOptions(opt.arr, 'STAR').length} 個到場程序可選${Nav.airports[opt.dep].sim || Nav.airports[opt.arr].sim ? '（模擬程序的機場不是官方資料）' : ''}`))); }
       for (const [k, name] of [['dep', '出發'], ['arr', '到達']]) field(`${name}停機位與跑道`, el('div', { className: 'two' },
         select(k + 'Stand', stands(opt[k]).map(s => [s.ref, '停機位 ' + s.ref])),
         select(k + 'Rwy', [['', '跑道：依風向'], ...Nav.airports[opt[k]].ends.map(r => [r.id, '跑道 ' + r.id])])));
@@ -509,7 +519,7 @@
     saved = null;
     if (mission) {
       if (o.type === 'FT1') o.tstand = Nav.trainerStand();
-      else { o.route = Nav.routes(o.dep, o.arr)[0].id; o.depStand = validStand(o.dep, o.depStand); o.arrStand = validStand(o.arr, o.arrStand); }
+      else { o.route = Nav.routes(o.dep, o.arr)[0].id; o.sidSel = o.starSel = ''; o.depStand = validStand(o.dep, o.depStand); o.arrStand = validStand(o.arr, o.arrStand); }
     }
     const jet = o.type !== 'FT1', real = o.level === 'real';
     // 座標中心移到這趟航班附近；很遠的航班分成離場段和到場段
@@ -534,7 +544,7 @@
     if (jet) {
       const T = Flight.TYPES[o.plane];
       atc = ATCIFR.create({
-        ...common, ceil: T.prop ? 17000 : T.ceil, maxSpd: T.prop ? 200 : undefined, heavy: Aircraft.HEAVY.includes(o.plane), superJet: o.plane === 'A388', dep: o.dep, arr: o.arr, depStand: o.depStand, arrStand: o.arrStand, routeKey: o.route, depRwy: o.depRwy, arrRwy: o.arrRwy,
+        ...common, ceil: T.prop ? 17000 : T.ceil, maxSpd: T.prop ? 200 : undefined, heavy: Aircraft.HEAVY.includes(o.plane), superJet: o.plane === 'A388', dep: o.dep, arr: o.arr, depStand: o.depStand, arrStand: o.arrStand, routeKey: routeKeyOf(o), depRwy: o.depRwy, arrRwy: o.arrRwy,
         enginesRunning: () => !real || (G.s.engine.eng1 && G.s.engine.eng2),
         stopShort: st => stopShort(st, o.plane),
         onPush: face => { G.pushFace = face; Flight.pushback(G.s, atc.depStand, face); G.s.engine.beacon = true; if (!real) G.startAt = G.t + 6; toast(real ? '後推中：到「系統」啟動 APU、ENG 2、ENG 1' : '後推中，引擎自動啟動', 5); },

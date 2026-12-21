@@ -11,7 +11,7 @@
     TONGA: '231038.65 1193527.96', TOROX: '232149 1195530', RENOT: '223406 1183044', EXTRA: '222401 1181255', ENVAR: '215930 1173000', ELATO: '222000 1173000', KADLO: '225718 1183230', SWORD: '240009 1200539', MOLIT: '240918 1200403', HOMEI: '241404 1202124', WUCHI: '241204 1201907',
     PIDGY: '244959 1210440', GUBAO: '240944 1203450', FATAN: '240407 1203246', TENLI: '235534 1202938', ANLOT: '235426 1202913', DALIN: '233543 1202224', ARLEN: '225008 1202157',
     HOTEL: '234101 1193008', ORTIZ: '235721 1190455', INDIA: '240604 1185127', SANDY: '241700 1183425',
-    YILAN: '244423 1214730', WADER: '243022 1215605', TINHO: '242109 1220143', PEIPU: '240036 1215500', TITUS: '234935 1215126', JICHI: '232437 1214321', TACLE: '225935 1213518', DULAN: '224413 1213024',
+    YILAN: '244423 1214730', WADER: '243022 1215605', TINHO: '242109 1220143', MEICH: '234216 1201627', PEIPU: '240036 1215500', TITUS: '234935 1215126', JICHI: '232437 1214321', TACLE: '225935 1213518', DULAN: '224413 1213024',
     BAKER: '253836 1215248', COPRA: '254332 1215636', BESTO: '260818 1221531', BERBA: '270441 1230000', FITCH: '264103 1224115', DUBAN: '275618 1234139', SALMI: '281854 1240000',
     // 離場／進場程序點
     TP050: '250742 1211712', TP060: '250654 1211736', TP064: '250648 1211730', TP230: '250218 1211018', TP240: '250136 1211048',
@@ -41,12 +41,16 @@
   const SID = { RCTP: {}, RCSS: {} }, STAR = { RCTP: {} };
   const west = { '05L': ['C', ['TP050', 'NEPAS']], '05R': ['A', ['TP064', 'NEPAS']], '23L': ['B', ['TP240', 'DECOY', 'OCTAN']], '23R': ['D', ['TP230', 'DECOY', 'OCTAN']] };
   const chali = { '05L': ['C', ['TP050', 'NOVAS', 'DECOY', 'SUMER', 'CHALI']], '05R': ['A', ['TP060', 'NOVAS', 'DECOY', 'SUMER', 'CHALI']], '23L': ['B', ['TP240', 'SUMER', 'CHALI']], '23R': ['D', ['TP230', 'SUMER', 'CHALI']] };
+  // 官方資料：eAIP AD 2 RCTP 的 PIANO 1A/1B/1C/1D 與 TINHO 1A/1B/1C/1D（RNAV 1）。SPRAY 是雷達引導離場，沒有固定航點
+  const octan = { '05L': ['TP050', 'OCTAN'], '05R': ['TP064', 'OCTAN'], '23L': ['TP240', 'DECOY', 'OCTAN'], '23R': ['TP230', 'DECOY', 'OCTAN'] };
   for (const [rw, [letter, head]] of Object.entries(west)) {
     SID.RCTP[rw] = {
       MOLKA: { name: 'MOLKA 1' + letter, fixes: [...head, 'ROBIN', 'PABSO', 'KIKIT', 'MOLKA'] },
       ROBIN: { name: 'ROBIN 1' + letter, fixes: [...head, 'ROBIN'] },
       KUDOS: { name: 'KUDOS 1' + letter, fixes: [...head, 'KUDOS'] },
-      CHALI: { name: 'CHALI 1' + chali[rw][0], fixes: chali[rw][1] }
+      CHALI: { name: 'CHALI 1' + chali[rw][0], fixes: chali[rw][1] },
+      PIANO: { name: 'PIANO 1' + letter, fixes: [...octan[rw], 'PIANO'] },
+      TINHO: { name: 'TINHO 1' + letter, fixes: [...(rw.startsWith('05') ? head : octan[rw]), 'TINHO'] }
     };
   }
   SID.RCSS['10'] = { PIANO: { name: 'PIANO 1J', fixes: ['VIVID', 'PIANO'] } };
@@ -58,7 +62,8 @@
       BAKER: { name: 'BAKER 1' + s, fixes: ['BAKER', ...north, ...(n ? to05 : [])] },
       DRAKE: { name: 'DRAKE 1' + s, fixes: ['DRAKE', ...north, ...(n ? to05 : [])] },
       GRACE: { name: 'GRACE 1' + s, fixes: ['GRACE', ...north, ...(n ? to05 : [])] },
-      TONGA: { name: 'TONGA 1' + s, fixes: ['TONGA', ...south, ...(n ? [] : over)] }
+      TONGA: { name: 'TONGA 1' + s, fixes: ['TONGA', ...south, ...(n ? [] : over)] },
+      SIGANG: { name: 'SIGANG 1' + s, fixes: ['TNN', 'MEICH', 'BRAVO', 'JAMMY', ...(n ? [] : ['MAYOR', 'JUNTA', 'JUROR', 'AUGUR'])] }
     };
   }
 
