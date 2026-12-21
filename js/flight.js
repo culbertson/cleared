@@ -70,7 +70,7 @@
     const s = {
       type, e: 0, n: 0, h: 0, v: { x: 0, y: 0, z: 0 }, p: 0, q: 0, yr: 0,
       ...basis(o.hdg || 0, o.pitch || 0, 0),
-      throttle: 0, elevator: 0, aileron: 0, rudder: 0, brake: false, flaps: 0, trim: 4,
+      throttle: 0, elevator: 0, aileron: 0, rudder: 0, brake: false, abrake: 0, abRto: false, flaps: 0, trim: 4,
       gear: true, spoiler: 0, spoilArm: false, reverse: false, rev: 1, revPos: 0, fuel: type.fuelLoad || 120,
       engine: { master: true, avionics: true, pump: false, mags: true, running: true, beacon: true, apu: false, eng1: true, eng2: true },
       rpm: 700, onGround: true, crashed: null, alpha: 0, beta: 0, stall: false,
@@ -351,11 +351,14 @@
       let along = s.v.x * fwd.x + s.v.y * fwd.y;
       along += (a.x * fwd.x + a.y * fwd.y) * dt;
       const mu = s.brake ? (T.jet ? 0.32 : 0.4) * (s.wet ? 0.75 : 1) * (s.fail && s.fail.hyd ? 0.45 : 1) : (T.jet ? 0.018 : 0.025);
-      // 自動煞車：落地或放棄起飛、推力收回怠速後自己煞到設定的減速度；踩煞車就解除
+      // 自動煞車（照現實）：RTO＝放棄起飛才煞（起飛推力後收油門、速度超過 85 節），OFF，1／2／3／MAX＝落地後收油門自己煞到對應減速度（70 節以上約 1.2／1.9／2.8／4 m/s²，RTO 約 4.3）；踩煞車或推油門就解除
+      if (s.throttle > 0.7 && gs > 15) s.abRto = true;
       if (gs > 40) s.abArm = true;
-      const auto = s.abrake && s.abArm && s.throttle < 0.05 && !s.brake && gs > 1;
+      const rto = s.abrake === -1, level = s.abrake > 0 ? s.abrake : 0;
+      const auto = ((level && s.abArm) || (rto && s.abRto && gs > 44)) && s.throttle < 0.05 && !s.brake && gs > 1;
       if (s.brake || (s.throttle > 0.3 && gs < 30) || gs <= 1) s.abArm = false;
-      const autoMu = auto ? [0, 0.17, 0.3, 0.45][s.abrake] * (s.wet ? 0.75 : 1) * (s.fail && s.fail.hyd ? 0.45 : 1) : 0;
+      if (gs <= 1) s.abRto = false;
+      const autoMu = auto ? (rto ? 0.56 : [0, 0.15, 0.25, 0.37, 0.53][level]) * (s.wet ? 0.75 : 1) * (s.fail && s.fail.hyd ? 0.45 : 1) : 0;
       s.autobraking = !!auto;
       const fric = Math.max(mu, autoMu) * N / s.mass * dt;
       along = along > 0 ? Math.max(0, along - fric) : Math.min(0, along + fric);
@@ -366,7 +369,7 @@
     s.e += s.v.x * dt; s.n += s.v.y * dt; s.h += s.v.z * dt;
     const ground = Nav.heightAt(s.e, s.n);
     if (s.onGround) {
-      if (s.h > ground + 0.4 && s.v.z > 0.2) { s.onGround = false; s.gammaRef = rad(7); if (s.nav) sequenceWaypoint(s); }
+      if (s.h > ground + 0.4 && s.v.z > 0.2) { s.onGround = false; s.abRto = false; s.gammaRef = rad(7); if (s.nav) sequenceWaypoint(s); }
       else if (s.v.z <= 0 || s.h < ground) s.h = ground;
       if (ground > 1) s.crashed = '撞上山坡';
     } else if (s.h <= ground) touch(s, ground, w);

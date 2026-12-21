@@ -300,11 +300,11 @@
         { title: '飛行前', items: [['停機煞車', 'SET', s.brake], ['BATTERY', 'ON', en.master], ['APU', 'ON', en.apu], ['禁菸燈', 'ON', sw.nosmoke], ['安全帶燈', 'ON', sw.seat], ['油量', `${Math.round(G.load.fuelTarget / 100) / 10} t`, s.fuel >= G.load.fuelTarget - 50], ['客艙門', '關閉', !W.pax && G.load.boarded > 0], ['貨艙門', '關閉', !W.cargo && G.load.stowed > 0], ['放行許可', '取得', atc.stage !== 'cold']] },
         { title: '啟動引擎', items: [['防撞紅燈', 'ON', L.beacon], ['引擎 2', 'ON', en.eng2], ['引擎 1', 'ON', en.eng1], ['APU', 'OFF', !en.apu && en.eng1]] },
         { title: '滑行前', items: [['防冰', '視需要', sw.ice || G.env.sky === 'clear'], ['滑行燈', 'ON', L.taxi], ['航行燈', 'ON', L.nav], ['飛行操作面', '檢查', false], ['起飛襟翼', `${T.flapNames[1]} 或 ${T.flapNames[2]}`, to]] },
-        { title: '起飛前', items: [['頻閃燈', 'ON', L.strobe], ['落地燈', 'ON', L.landing], ['起飛襟翼', flapName, to], ['擾流板', '預位', s.spoilArm], ['TCAS', 'TA/RA', sw.tcas], ['客艙組員', '已告知', false]] },
+        { title: '起飛前', items: [['頻閃燈', 'ON', L.strobe], ['落地燈', 'ON', L.landing], ['起飛襟翼', flapName, to], ['擾流板', '預位', s.spoilArm], ['自動煞車', 'RTO', s.abrake === -1], ['TCAS', 'TA/RA', sw.tcas], ['客艙組員', '已告知', false]] },
         { title: '起飛後', items: [['起落架', '收起', air && !s.gear], ['襟翼', '收起', air && s.flaps === 0], ['自動駕駛', '視需要', s.ap.on]] },
         { title: '爬升', items: [['10,000 呎以下', '最大 250 節', false], ['落地燈（過 10,000 呎）', 'OFF', air && alt > 10000 && !L.landing], ['安全帶燈', '視需要', air && alt > 10000 && !sw.seat]] },
         { title: '巡航與下降', items: [['客艙燈', '視需要', false], ['進場簡報', '完成', false], ['安全帶燈', 'ON', air && sw.seat], ['落地燈（10,000 呎以下）', 'ON', air && alt < 10000 && L.landing]] },
-        { title: '進場', items: [['高度表', '當地 QNH', false], ['自動煞車', '設定', false], ['APPR', '預位', s.ap.lat === 'APP'], ['速度', '收油減速', air && s.h < 1500]] },
+        { title: '進場', items: [['高度表', '當地 QNH', false], ['自動煞車', '1／2／3／MAX', (s.abrake || 0) > 0], ['APPR', '預位', s.ap.lat === 'APP'], ['速度', '收油減速', air && s.h < 1500]] },
         { title: '落地', items: [['起落架', '放下確認', air && s.gear], ['落地襟翼', T.flapNames.slice(-2).join(' 或 '), s.flaps >= T.flaps[T.flaps.length - 2]], ['擾流板', '預位', s.spoilArm || !!s.spoiler], ['接地後反推', '拉起', s.reverse], ['60 節', '反推收慢車', s.onGround && gs < 60 && !s.reverse && G.landings.length > 0]] },
         { title: '落地後', items: [['襟翼', '收起', s.flaps === 0], ['擾流板', '收起', !s.spoiler && !s.spoilArm], ['頻閃燈', 'OFF', !L.strobe], ['落地燈', 'OFF', !L.landing], ['APU', 'ON', en.apu]] },
         { title: '關車', items: [['停機煞車', 'SET', s.brake && gs < 1], ['地面電源', '接上', W.gpu], ['引擎', 'OFF', !en.running], ['安全帶燈', 'OFF', !sw.seat], ['防撞紅燈', 'OFF', !L.beacon], ['客艙門', '打開', W.pax]] }

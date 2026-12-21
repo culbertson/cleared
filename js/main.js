@@ -686,6 +686,7 @@
     G = { id: ++games, season: seasonOf(), rec: Replay.create(), env, light: { day: 1, dawn: 0.75, dusk: 0.6, night: 0.28 }[env.tod] * (env.sky === 'clear' ? 1 : 0.85), clock0: { dawn: 6, day: 10, dusk: 17.6, night: 21 }[env.tod] * 3600, o, jet, real, atc, s, wx, t: 0, accel: 1, autoTaxi: false, apFollow: !real, landings: [], lastTd: 0, over: false, paused: false, view: 'chase', sq: '7000', mini: 1, rud: null, startAt: null, lists: 0, agl: 0, calls: {},
       ack: {}, ui: { hud: true, wp: true, ac: true, comms: true }, sw: { ice: false, seat: true, tcas: true, nosmoke: true, wipers: false }, ticks: {}, lights: null, walk: null, dump: false };
     Panels.initLoad(G);
+    s.abrake = jet ? (s.onGround ? -1 : 2) : 0;   // 噴射機：地面起飛前先掛 RTO，空中開局（進場）預設 2；落地前記得自己選 1／2／3／MAX
     // 空中開局：給的是空速，地速要加上風，不然順風一大空速會掉很多
     if (!s.onGround && (o.start === 'cruise' || o.start === 'enroute')) {
       localWeather();
@@ -813,6 +814,7 @@
   $('bGear').onclick = gear;
   $('bSpoil').onclick = () => openPop('spoil');
   $('bBrake').onclick = brake;
+  $('abrk').onclick = e => { const b = e.target.closest('button'); if (!b || !G) return; manual(); G.s.abrake = +b.dataset.ab; toast(`自動煞車 ${b.textContent}`, 1.5); };
   $('bRud').onclick = () => { if (G) G.rud = !($('rudder').style.display !== 'none'); };
   $('bFlaps').onclick = () => openPop('flaps');
   $('bTrim').onclick = () => openPop('trim');
@@ -1567,6 +1569,8 @@
       slow = 0.25;
       $('bFlaps').innerHTML = `FLAPS<br>${s.flaps ? s.type.flapNames[s.type.flaps.indexOf(s.flaps)] : 'UP'}`;
       $('bBrake').innerHTML = `BRAKE<br>${!s.brake ? 'OFF' : r.gs < 1 ? 'PARKING' : 'ON'}`;
+      $('abrk').style.display = G.jet && !G.over ? 'flex' : 'none';
+      for (const b of $('abrk').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.ab === (s.abrake || 0));
       $('bSpoil').innerHTML = `SPOILERS<br>${s.spoilArm ? 'ARM' : s.spoiler >= 0.99 ? 'FULL' : Math.round((s.spoiler || 0) * 3)}`;
       const f = atc.freqInfo(); $('comms').innerHTML = `COMMS.<small>${atc.pending ? '覆誦' : 'ATC'}<br>${f.freq}</small>`;
       $('comms').className = 'h' + (atc.pending || (atc.nextInfo && atc.nextInfo()) ? ' alert' : '');

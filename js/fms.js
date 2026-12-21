@@ -58,7 +58,7 @@
           G.flex = v; s.flexK = 1 - Math.min(0.25, (v - oat) * 0.006);
         }));
         nodes.push(el('div', { className: 'fnote' + (need > r.len ? ' bad' : '') }, `起飛需要約 ${need} m${need > r.len ? '，超過跑道長度！' : ''}`));
-        nodes.push(row('自動煞車', ['OFF', 'LO', 'MED', 'MAX'][s.abrake || 0], () => { s.abrake = ((s.abrake || 0) + 1) % 4; }));
+        nodes.push(row('自動煞車', ['RTO', 'OFF', '1', '2', '3', 'MAX'][(s.abrake || 0) + 1], () => { s.abrake = (((s.abrake || 0) + 2) % 6) - 1; }));
         nodes.push(row('前輪轉向把手', s.tiller ? '使用中（低速急轉彎）' : '腳舵', () => { s.tiller = !s.tiller; }));
       }
 
